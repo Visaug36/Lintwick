@@ -9,8 +9,8 @@ export default function TopBar({
     <header className="topbar">
       <div className="topbar-brand">
         <h1 className="wordmark">
-          <span className="wordmark-primary">Syntax</span>
-          <span className="wordmark-secondary">Inspector</span>
+          <span className="wordmark-primary">Lintwick</span>
+          <span className="wordmark-secondary"></span>
         </h1>
         <p className="topbar-tagline">
           A checker for the careful coder &nbsp;·&nbsp; <em>est.</em> 2026
