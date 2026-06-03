@@ -1,6 +1,6 @@
 {
-  "name": "Syntax Inspector",
-  "short_name": "Syntax Inspector",
+  "name": "Lintwick",
+  "short_name": "Lintwick",
   "description": "Surface every syntax error in your code across 8 languages.",
   "start_url": "./",
   "scope": "./",
