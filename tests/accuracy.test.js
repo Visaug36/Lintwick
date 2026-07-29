@@ -69,3 +69,25 @@ describe('A2: strict-mode violations are reported', () => {
     expect(await js('const x = 1; const x = 2')).toEqual([])
   })
 })
+
+describe('A3: masking artifacts do not become extra errors', () => {
+  it('reports one missing paren once, not five times', async () => {
+    const d = await js('function f() {\n  if (x { return 1; }\n  return 2;\n}\nconsole.log(f());')
+    expect(d.length).toBeLessThanOrEqual(2)
+    const online2 = d.filter(x => x.line === 2)
+    expect(online2.length).toBe(1)
+  })
+
+  it('still finds genuinely separate bugs on separate lines', async () => {
+    const d = await js('const a = "x\nconst b = ;\nconst c = ]')
+    expect(d.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(d.map(x => x.line)).size).toBeGreaterThanOrEqual(2)
+  })
+
+  it('never reports two diagnostics on the same line', async () => {
+    const d = await js('function f() {\n  if (x { if (y { return 1; }\n}')
+    const byLine = {}
+    for (const x of d) byLine[x.line] = (byLine[x.line] ?? 0) + 1
+    expect(Math.max(...Object.values(byLine), 0)).toBeLessThanOrEqual(1)
+  })
+})

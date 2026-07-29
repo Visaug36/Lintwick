@@ -5,7 +5,10 @@ import { parse } from '@babel/parser'
 // parse throws, record the diagnostic, mask the offending line with whitespace,
 // and re-parse. The loop bounds itself with MAX_ERRORS and stops if the error
 // location doesn't advance (prevents infinite loops on unrecoverable code).
-const MAX_ERRORS = 20
+// Each iteration re-parses source we have deliberately damaged, so late
+// iterations find fewer real bugs and more artifacts. Five is well past
+// what a student can act on at once.
+const MAX_ERRORS = 5
 
 export function check(code) {
   if (!code.trim()) return []
@@ -16,6 +19,12 @@ export function runCheck(code, plugins, type) {
   const errors = []
   let working = code
   let lastKey = null
+  // One diagnostic per line, at most. Re-parsing masked source makes the
+  // parser rediscover the same break at shifting columns; those repeats are
+  // artifacts of masking, not separate bugs. A genuine second bug on the
+  // same line is rare, and losing it is much cheaper than showing five
+  // diagnostics for one missing paren.
+  const reportedLines = new Set()
 
   for (let iter = 0; iter < MAX_ERRORS; iter++) {
     try {
@@ -40,14 +49,21 @@ export function runCheck(code, plugins, type) {
       const iterDiags = (ast.errors ?? [])
         .map(e => toDiag(e, type))
         .filter(d => !isSemanticError(d.message))
-      errors.push(...collapseCascade(iterDiags))
+      for (const d of collapseCascade(iterDiags)) {
+        if (reportedLines.has(d.line)) continue
+        reportedLines.add(d.line)
+        errors.push(d)
+      }
       break
     } catch (err) {
       const diag = toDiag(err, type)
       const key = `${diag.line}:${diag.column}`
       if (key === lastKey) break // no progress → bail
       lastKey = key
-      errors.push(diag)
+      if (!reportedLines.has(diag.line)) {
+        reportedLines.add(diag.line)
+        errors.push(diag)
+      }
       // First try masking ONLY the offending span — that lets the parser
       // potentially find another error later on the same line. Falls back
       // to whole-line masking when the span attempt makes no progress on
