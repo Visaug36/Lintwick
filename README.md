@@ -1,14 +1,16 @@
-# Syntax Inspector
+# Lintwick
 
-A static web app that surfaces **every** syntax error in a snippet of code — not just the first — across eight languages.
+A web app that surfaces **every** syntax error in a snippet of code — not just the first — across eleven languages.
 
-Paste code, upload a file, or load a sample. Errors appear as red squigglies in the editor and as editorial numbered cards on the right. Works offline once loaded.
+Paste code, upload a file, or load a sample. Errors appear as red squigglies in the editor and as editorial numbered cards on the right. JavaScript, TypeScript, JSON, HTML, CSS, SQL and YAML are parsed entirely in the browser and keep working offline. Python, C++, Java and Ruby are checked by the companion code-sandbox service, so those four need a network connection.
 
-**Languages:** JavaScript · TypeScript · Python · JSON · HTML · CSS · SQL · YAML
+**Languages:** JavaScript · TypeScript · Python · C++ · Java · Ruby · JSON · HTML · CSS · SQL · YAML
 
 ---
 
 ## Run it
+
+The seven in-browser languages need no backend. Python, C++, Java and Ruby are checked by real compilers in the companion code-sandbox service (github.com/Visaug36/code-sandbox): set VITE_SANDBOX_URL at build time to point at your deployment, and add the site's origin to that service's CORS allowlist.
 
 ```bash
 npm install
@@ -22,7 +24,7 @@ npm run build
 npm run preview
 ```
 
-No backend. Entire app is a static bundle.
+The frontend is a static bundle. Set the VITE_SANDBOX_URL build variable to point the Python, C++, Java and Ruby checkers at a running code-sandbox instance; without it they fall back to http://localhost:4000. The deployed site sets it to the hosted sandbox on Render.
 
 ---
 
