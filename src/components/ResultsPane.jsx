@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ErrorCard from './ErrorCard.jsx'
+import OutputPane from './OutputPane.jsx'
 import { buildMarkdownReport, downloadText } from '../lib/exportReport.js'
 
 export default function ResultsPane({
@@ -8,6 +9,9 @@ export default function ResultsPane({
   isEmpty, isClean, showLoading, isRemote,
   onJumpTo, onSample, onRetry,
   codeRef,
+  activeTab, onTabChange,
+  runResult, isRunning, runProgress, runReason,
+  needsStdin, stdin, onStdinChange,
 }) {
   const errorCount = diagnostics.length
   const langLabel  = language === 'cpp' ? 'C++' : language[0].toUpperCase() + language.slice(1)
@@ -29,30 +33,50 @@ export default function ResultsPane({
   return (
     <div className="pane pane-results">
       <div className="pane-label">
-        <span className="pane-label-text">Diagnostics</span>
+        <div className="pane-tabs" role="tablist">
+          <button
+            role="tab"
+            aria-selected={activeTab === 'problems'}
+            className={`pane-tab ${activeTab === 'problems' ? 'is-active' : ''}`}
+            onClick={() => onTabChange('problems')}
+          >
+            Problems{errorCount > 0 ? ` (${errorCount})` : ''}
+          </button>
+          <button
+            role="tab"
+            aria-selected={activeTab === 'output'}
+            className={`pane-tab ${activeTab === 'output' ? 'is-active' : ''}`}
+            onClick={() => onTabChange('output')}
+          >
+            Output
+          </button>
+        </div>
         <span className="pane-label-rule" aria-hidden="true" />
-        {errorCount > 0 && (
-          <>
-            <span className="diag-count">{errorCount} issue{errorCount > 1 ? 's' : ''}</span>
-            <button
-              className="diag-export"
-              onClick={handleExport}
-              aria-label="Copy diagnostic report"
-              title="Copy a markdown report of all errors"
-            >
-              {exportStatus ?? 'Copy report'}
-            </button>
-          </>
+        {activeTab === 'problems' && errorCount > 0 && (
+          <button
+            className="diag-export"
+            onClick={handleExport}
+            aria-label="Copy diagnostic report"
+            title="Copy a markdown report of all errors"
+          >
+            {exportStatus ?? 'Copy report'}
+          </button>
         )}
       </div>
 
-      <div
-        className="results-scroll"
-        role="region"
-        aria-live="polite"
-        aria-atomic="false"
-      >
-        {isEmpty ? (
+      <div className="results-scroll" role="region" aria-live="polite" aria-atomic="false">
+        {activeTab === 'output' ? (
+          <OutputPane
+            result={runResult}
+            isRunning={isRunning}
+            progress={runProgress}
+            language={langLabel}
+            reason={runReason}
+            needsStdin={needsStdin}
+            stdin={stdin}
+            onStdinChange={onStdinChange}
+          />
+        ) : isEmpty ? (
           <EmptyState langLabel={langLabel} onSample={onSample} />
         ) : showLoading ? (
           <LoadingState langLabel={langLabel} isRemote={isRemote} />
