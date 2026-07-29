@@ -79,11 +79,23 @@ Most JS parsers (acorn, Espree) stop at the first syntax error — so the UI wou
 Fix in [`src/checkers/javascript.js`](src/checkers/javascript.js):
 
 1. Try to parse.
-2. If Babel throws, record the error, **replace that line with whitespace**, try again.
-3. Repeat up to 20 times, bailing if the error location stops advancing.
-4. Collapse consecutive duplicate messages so one missing `{` doesn't produce four cascade errors.
+2. If Babel throws, record the error, **mask the offending token** with whitespace, try again.
+3. Repeat up to 5 times, bailing if the error location stops advancing.
+4. Report at most **one diagnostic per line**.
 
-Result: three bugs in one file → three distinct cards. Same loop powers the TypeScript checker.
+Step 4 matters more than it sounds. Re-parsing source we have deliberately
+damaged makes the parser rediscover the same break at shifting columns, so a
+single missing `)` used to produce five diagnostics — three of them on the same
+line. Capping at one per line keeps genuinely separate bugs while discarding
+the artifacts of masking.
+
+Result: three bugs on three lines → three distinct cards. The same loop powers
+the TypeScript checker.
+
+The parse itself is deliberately strict: `sourceType: 'module'` with no
+`strictMode` override and no `allow*` escape hatches, because modules are
+strict by spec. Without that, `0755`, `with (…)`, `function f(a, a)` and
+`delete x` all parsed clean.
 
 ### Python
 
@@ -100,7 +112,7 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 - Live checking on every keystroke (debounced)
 - `⌘↵` / `Ctrl↵` force-check
 - Dark / light theme (swaps CodeMirror's `oneDark` under the hood)
-- Share-via-URL: the current language + code are base64-packed into the hash, so a link reproduces the session
+- Shared links from older versions still resolve: a `#s=` hash carrying base64 language + code is decoded on load. Nothing in the UI produces one any more — the Share button was retired — so this is inbound compatibility only
 - Auto-detect language on paste or file upload (extension + content heuristics)
 - Editorial design: Fraunces / IBM Plex Sans / IBM Plex Mono, warm cream paper in light mode, SVG grain overlay, hairline rules, staggered load-in animations
 
