@@ -19,14 +19,17 @@ export function runCheck(code, plugins, type) {
 
   for (let iter = 0; iter < MAX_ERRORS; iter++) {
     try {
+      // sourceType 'module' makes this strict by spec, which is what real
+      // JavaScript does here — so no strictMode override and no allow*
+      // escape hatches. Without them, octal literals, `with`, duplicate
+      // parameter names and `delete x` all reported clean.
+      //
+      // allowAwaitOutsideFunction is not needed to keep top-level await
+      // working: modules permit it natively.
       const ast = parse(working, {
         sourceType:    'module',
         plugins,
         errorRecovery: true,
-        strictMode:    false,
-        allowReturnOutsideFunction:  true,
-        allowAwaitOutsideFunction:   true,
-        allowImportExportEverywhere: true,
       })
       // Collapse cascade WITHIN this parse iteration only.
       // ast.errors typically contains the parser flailing past one bad token

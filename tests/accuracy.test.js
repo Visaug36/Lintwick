@@ -25,3 +25,47 @@ describe('A1: regex literals are not scanned as code', () => {
     expect(d[0].message).toMatch(/Unterminated/i)
   })
 })
+
+describe('A2: strict-mode violations are reported', () => {
+  it('reports a legacy octal literal', async () => {
+    const d = await js('const perm = 0755;')
+    expect(d.length).toBeGreaterThanOrEqual(1)
+    expect(d[0].message).toMatch(/octal/i)
+  })
+
+  it('reports a with statement', async () => {
+    const d = await js('with (Math) { var x = PI; }')
+    expect(d.length).toBeGreaterThanOrEqual(1)
+    expect(d[0].message).toMatch(/with/i)
+  })
+
+  it('reports duplicate parameter names', async () => {
+    const d = await js('function f(a, a) { return a; }')
+    expect(d.length).toBeGreaterThanOrEqual(1)
+    expect(d[0].message).toMatch(/clash|duplicate/i)
+  })
+
+  it('reports deleting a local variable', async () => {
+    const d = await js('var x = 1; delete x;')
+    expect(d.length).toBeGreaterThanOrEqual(1)
+    expect(d[0].message).toMatch(/delet/i)
+  })
+
+  it('reports top-level return, which is invalid in a module', async () => {
+    const d = await js('return 42;')
+    expect(d.length).toBeGreaterThanOrEqual(1)
+    expect(d[0].message).toMatch(/return/i)
+  })
+
+  it('still accepts top-level await, which modules permit', async () => {
+    expect(await js('const r = await fetch("/x");')).toEqual([])
+  })
+
+  it('still accepts import statements', async () => {
+    expect(await js('import x from "y";')).toEqual([])
+  })
+
+  it('still filters redeclaration, which is semantic not syntactic', async () => {
+    expect(await js('const x = 1; const x = 2')).toEqual([])
+  })
+})
