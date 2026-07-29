@@ -1,13 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Served at https://<user>.github.io/syntax-inspector/ — Pages serves under
-// the repo path, so assets must resolve relative to that subpath. Vite dev
-// keeps `/` so local hot-reload works unchanged.
-const isProd = process.env.GITHUB_ACTIONS === 'true'
-
+// Served from the domain root on Cloudflare Pages (lintwick.pages.dev), so
+// assets resolve against `/` in both dev and production. This used to switch
+// to '/syntax-inspector/' under GitHub Actions, back when the site was also
+// published to GitHub Pages under the repo path — that deploy is gone, and
+// the hardcoded path had already broken it when the repo was renamed.
 export default defineConfig({
-  base: isProd ? '/syntax-inspector/' : '/',
+  base: '/',
   plugins: [react()],
   // ES-module workers so the worker can lazy-import language checkers via
   // dynamic import(). IIFE (Vite's default) doesn't support code splitting.

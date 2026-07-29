@@ -24,7 +24,21 @@ npm run build
 npm run preview
 ```
 
-The frontend is a static bundle. Set the VITE_SANDBOX_URL build variable to point the Python, C++, Java and Ruby checkers at a running code-sandbox instance; without it they fall back to http://localhost:4000. The deployed site sets it to the hosted sandbox on Render.
+The frontend is a static bundle. Set the VITE_SANDBOX_URL build variable to point the Python, C++, Java and Ruby checkers at a running code-sandbox instance; without it they fall back to http://localhost:4000.
+
+### Deployment
+
+The live site is **Cloudflare Pages** at [lintwick.pages.dev](https://lintwick.pages.dev), building from `main` automatically. It is the only deploy path — a second GitHub Pages workflow was removed once the repo rename broke it.
+
+Because Cloudflare owns the build, `VITE_SANDBOX_URL` is configured in the Cloudflare Pages dashboard rather than anywhere in this repo. Its current value is:
+
+```
+VITE_SANDBOX_URL=https://syntax-checker-backend-mhpo.onrender.com
+```
+
+Change it there, not here. The backend also keeps a CORS allowlist, so a new frontend origin has to be added to `DEFAULT_ORIGINS` in code-sandbox's `server.js` before it can reach `/check`.
+
+Note that the backend runs on Render's free tier and sleeps when idle, so the first check of a compiled language after a quiet spell can take up to ~50s and may surface a timeout before the retry succeeds.
 
 ---
 

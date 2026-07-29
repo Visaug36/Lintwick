@@ -1,5 +1,9 @@
-# Run the Vitest suite on every push and pull request. Acts as a regression
-# gate: deploys won't run until tests pass on main (see deploy.yml needs).
+# Run the Vitest suite on every push and pull request.
+#
+# Note this no longer gates the deploy. Publishing is handled by Cloudflare
+# Pages, which builds from main on its own and does not consult this run —
+# so a red suite here will not stop a release. Treat it as a signal to fix
+# forward, and check it before merging rather than after.
 name: Tests
 
 on:
