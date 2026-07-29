@@ -14,13 +14,24 @@ export function check(code) {
     getParser().parse(code, { database: 'PostgreSQL' })
     return []
   } catch (err) {
-    const raw   = (err.message || String(err)).split('\n')[0]
+    const raw = (err.message || String(err)).split('\n')[0]
+
+    // node-sql-parser is PEG.js-generated and carries the real position on
+    // err.location; the message text usually has none, which is why every
+    // error used to land on line 1. Prefer the structured field and keep the
+    // message scrape only as a fallback for other error shapes.
+    const start = err.location?.start
     const lineM = raw.match(/Line[:\s]+(\d+)/i) || raw.match(/line (\d+)/i)
     const colM  = raw.match(/col(?:umn)?[:\s]+(\d+)/i)
 
+    const line = start?.line ?? (lineM ? parseInt(lineM[1]) : 1)
+    const column = start
+      ? Math.max(0, start.column - 1)
+      : (colM ? Math.max(0, parseInt(colM[1]) - 1) : 0)
+
     return [{
-      line:     lineM ? parseInt(lineM[1]) : 1,
-      column:   colM  ? Math.max(0, parseInt(colM[1]) - 1) : 0,
+      line,
+      column,
       severity: 'error',
       message:  humanizeSqlMessage(raw),
       type:     'Parse',

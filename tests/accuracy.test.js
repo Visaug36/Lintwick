@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { check as js } from '../src/checkers/javascript.js'
+import { check as sql } from '../src/checkers/sql.js'
 
 describe('A1: regex literals are not scanned as code', () => {
   it('accepts a brace inside a regex character class', async () => {
@@ -89,5 +90,24 @@ describe('A3: masking artifacts do not become extra errors', () => {
     const byLine = {}
     for (const x of d) byLine[x.line] = (byLine[x.line] ?? 0) + 1
     expect(Math.max(...Object.values(byLine), 0)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('A4: SQL reports the real position', () => {
+  it('points at line 3 for an error on line 3', async () => {
+    const d = await sql('SELECT id\nFROM users\nWHERE ORDER BY name;')
+    expect(d.length).toBe(1)
+    expect(d[0].line).toBe(3)
+  })
+
+  it('points at line 1 for an error on line 1', async () => {
+    const d = await sql('SELCT 1;')
+    expect(d.length).toBe(1)
+    expect(d[0].line).toBe(1)
+  })
+
+  it('reports a non-zero column when the parser gives one', async () => {
+    const d = await sql('SELECT id\nFROM users\nWHERE ORDER BY name;')
+    expect(d[0].column).toBeGreaterThan(0)
   })
 })
