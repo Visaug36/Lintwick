@@ -50,11 +50,15 @@ Note that the backend runs on Render's free tier and sleeps when idle, so the fi
 src/
 ├── App.jsx                 # Main component, editor lifecycle, state
 ├── editor/setup.js         # CodeMirror 6 factory (language + theme compartments)
+├── hooks/useChecker.js     # Debounced, sequence-guarded check dispatch
+├── lib/exportReport.js     # Markdown report builder + download helper
+├── styles/main.css         # All styling
 ├── checkers/
 │   ├── index.js            # Registry, language detection, samples
+│   ├── _worker.js          # Web Worker host for the local checkers
+│   ├── _remote.js          # Backend client for Python/C++/Java/Ruby
 │   ├── javascript.js       # @babel/parser with retry-based multi-error loop
 │   ├── typescript.js       # Same loop with typescript+jsx plugins
-│   ├── python.js           # Hand-rolled Python 3 checker
 │   ├── json.js, html.js, css.js, sql.js, yaml.js
 └── components/ErrorCard.jsx
 ```
@@ -83,13 +87,7 @@ Result: three bugs in one file → three distinct cards. Same loop powers the Ty
 
 ### Python
 
-`filbert` is the only published Python parser in JS land and it targets Python 2. It fails on basically every Python 3 program. So [`src/checkers/python.js`](src/checkers/python.js) is a hand-rolled walker that catches, in order of frequency:
-
-- Mixed tabs and spaces in indentation
-- Unmatched brackets (`(`, `[`, `{`) with per-line depth tracking
-- Unclosed string literals (including triple-quoted)
-- Missing `:` after `if` / `for` / `def` / `class` / etc. — *depth-aware* so it doesn't false-positive on multi-line bracket groups
-- Bare `=` where `==` was meant inside `if`/`while`/`elif` conditions
+**Python** is checked by CPython itself. The code-sandbox service feeds the source to Python's built-in `compile()`, so the errors reported are precisely the ones CPython reports — including indentation and tab/space mixing, which a hand-written parser tends to get wrong. `compile()` stops at the first error, so the service masks the offending line and recompiles, up to ten times, to surface more than one problem per file.
 
 ### Editor
 
@@ -110,4 +108,4 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 
 ## Stack
 
-Vite · React 18 · CodeMirror 6 · `@babel/parser` · `@codemirror/lint` · `css-tree` · `node-sql-parser` · `js-yaml`
+Vite · React 18 · CodeMirror 6 · `@babel/parser` · `@codemirror/lint` · `css-tree` (classic CSS) · `lightningcss-wasm` (modern CSS — `@container`, `@layer`, nesting — loaded on demand) · `node-sql-parser` · `js-yaml`
