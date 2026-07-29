@@ -10,6 +10,13 @@ import { parse } from '@babel/parser'
 // what a student can act on at once.
 const MAX_ERRORS = 5
 
+// Iterations are budgeted separately from reported errors. They are not the
+// same thing: an iteration can end up reporting nothing, because the parser
+// rediscovered a line we have already reported. Tying the loop bound to
+// MAX_ERRORS meant those barren iterations consumed the budget and genuine
+// errors further down the file were never reached.
+const MAX_ITERATIONS = 12
+
 export function check(code) {
   if (!code.trim()) return []
   return runCheck(code, ['jsx'], 'Syntax')
@@ -26,7 +33,7 @@ export function runCheck(code, plugins, type) {
   // diagnostics for one missing paren.
   const reportedLines = new Set()
 
-  for (let iter = 0; iter < MAX_ERRORS; iter++) {
+  for (let iter = 0; iter < MAX_ITERATIONS && errors.length < MAX_ERRORS; iter++) {
     try {
       // sourceType 'module' makes this strict by spec, which is what real
       // JavaScript does here — so no strictMode override and no allow*
@@ -60,17 +67,29 @@ export function runCheck(code, plugins, type) {
       const key = `${diag.line}:${diag.column}`
       if (key === lastKey) break // no progress → bail
       lastKey = key
-      if (!reportedLines.has(diag.line)) {
+
+      const isFirstOnLine = !reportedLines.has(diag.line)
+      if (isFirstOnLine) {
         reportedLines.add(diag.line)
         errors.push(diag)
       }
-      // First try masking ONLY the offending span — that lets the parser
-      // potentially find another error later on the same line. Falls back
-      // to whole-line masking when the span attempt makes no progress on
-      // the next iteration (handled by the `key === lastKey` check above).
-      const spanMasked = maskSpan(working, diag.line, diag.column)
-      working = spanMasked ?? maskLine(working, diag.line)
-      if (working === null) break
+
+      // How much to blank depends on whether this line is new.
+      //
+      // First error on a line: mask just the offending span, which leaves the
+      // rest of that line intact so the following parse still sees its
+      // brackets. Blanking the whole line can delete an opening brace and
+      // manufacture imbalance errors further down.
+      //
+      // Repeat on a line already reported: the parser is flailing at the same
+      // break, and masking one token at a time would rediscover it for every
+      // remaining iteration — which is exactly how errors later in the file
+      // got starved out. Blank the line outright to guarantee progress.
+      const masked = isFirstOnLine
+        ? (maskSpan(working, diag.line, diag.column) ?? maskLine(working, diag.line))
+        : maskLine(working, diag.line)
+      if (masked === null) break
+      working = masked
     }
   }
 
@@ -122,13 +141,18 @@ function maskSpan(code, lineNum, col) {
 // Within one parse iteration, Babel's errorRecovery often emits the same
 // message at adjacent positions — that's the parser flailing past a single
 // bad token. Keep only the first; the rest are noise.
+//
+// The position check is the whole point. Matching on message text alone
+// silently discarded real bugs: three functions each with duplicate parameter
+// names produce "Argument name clash." three times, on three different lines,
+// and only the first survived.
 function collapseCascade(diags) {
   const out = []
-  let lastMsg = null
+  let last = null
   for (const d of diags) {
-    if (d.message === lastMsg) continue
+    if (last && d.message === last.message && d.line === last.line) continue
     out.push(d)
-    lastMsg = d.message
+    last = d
   }
   return out
 }

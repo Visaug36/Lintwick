@@ -9,6 +9,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: '/',
   plugins: [react()],
+  // Pinned because the README documents this port and the backend's CORS
+  // allowlist names it explicitly. Left unset, Vite picks 5173 and the docs
+  // are quietly wrong.
+  server: { port: 3030 },
   // ES-module workers so the worker can lazy-import language checkers via
   // dynamic import(). IIFE (Vite's default) doesn't support code splitting.
   worker: { format: 'es' },

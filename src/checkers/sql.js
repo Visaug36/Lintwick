@@ -24,8 +24,11 @@ export function check(code) {
     const lineM = raw.match(/Line[:\s]+(\d+)/i) || raw.match(/line (\d+)/i)
     const colM  = raw.match(/col(?:umn)?[:\s]+(\d+)/i)
 
+    // Guard line and column independently. Keying the column off `start`
+    // merely existing would yield NaN for any error shape that carries a line
+    // but no column.
     const line = start?.line ?? (lineM ? parseInt(lineM[1]) : 1)
-    const column = start
+    const column = start?.column != null
       ? Math.max(0, start.column - 1)
       : (colM ? Math.max(0, parseInt(colM[1]) - 1) : 0)
 

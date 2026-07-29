@@ -88,9 +88,25 @@ describe('A3: masking artifacts do not become extra errors', () => {
 
   it('never reports two diagnostics on the same line', async () => {
     const d = await js('function f() {\n  if (x { if (y { return 1; }\n}')
+    expect(d.length).toBeGreaterThanOrEqual(1)  // an empty result must not pass
     const byLine = {}
     for (const x of d) byLine[x.line] = (byLine[x.line] ?? 0) + 1
-    expect(Math.max(...Object.values(byLine), 0)).toBeLessThanOrEqual(1)
+    expect(Math.max(...Object.values(byLine))).toBeLessThanOrEqual(1)
+  })
+
+  // Regression: suppressing a repeat diagnostic must not also consume an
+  // iteration. Masking one token at a time let the parser rediscover the same
+  // bracket for every remaining iteration, starving out real errors below it.
+  it('still finds errors below a bracket error that repeats', async () => {
+    const d = await js('function f() {\n  if (x { return 1; }\n}\nconst y = ;\nconst z = ;')
+    const lines = d.map(x => x.line)
+    expect(lines).toContain(2)
+    expect(lines.some(l => l >= 4)).toBe(true)
+  })
+
+  it('reports the same message on genuinely different lines', async () => {
+    const d = await js('function f(a,a){}\nfunction g(b,b){}\nfunction h(c,c){}\n')
+    expect(new Set(d.map(x => x.line)).size).toBeGreaterThanOrEqual(2)
   })
 })
 
@@ -101,10 +117,13 @@ describe('A4: SQL reports the real position', () => {
     expect(d[0].line).toBe(3)
   })
 
-  it('points at line 1 for an error on line 1', async () => {
+  // Asserting line 1 alone proves nothing — the old code defaulted everything
+  // to line 1. Pin the column too, which the old code always reported as 0.
+  it('points at line 1 with a real column for an error on line 1', async () => {
     const d = await sql('SELCT 1;')
     expect(d.length).toBe(1)
     expect(d[0].line).toBe(1)
+    expect(d[0].column).toBeGreaterThan(0)
   })
 
   it('reports a non-zero column when the parser gives one', async () => {
@@ -148,6 +167,26 @@ describe('A6: nesting detection', () => {
 
   it('still detects real nesting inside an at-rule', () => {
     expect(hasNestedRule('@media screen { .a { .b { color: red; } } }')).toBe(true)
+  })
+
+  // A comment sits in the prelude unless comments are blanked first, which
+  // made the at-rule read as a selector and its child rule read as nesting.
+  it('is not confused by a comment before an at-rule', () => {
+    expect(hasNestedRule('/* Layout */\n@media screen { .a { color: red; } }')).toBe(false)
+    expect(hasNestedRule('@charset "utf-8";\n/* c */\n@media screen { .a { color: red } }')).toBe(false)
+  })
+
+  it('ignores an ampersand mentioned inside a comment', () => {
+    expect(hasNestedRule('/*\n& is the nesting selector\n*/\n.a { color: red; }')).toBe(false)
+  })
+
+  it('detects an at-rule nested inside a style rule', () => {
+    expect(hasNestedRule('.card { @media print { display: none; } }')).toBe(true)
+    expect(hasNestedRule('.a { @supports (display:grid) { display: grid; } }')).toBe(true)
+  })
+
+  it('ignores a brace inside an attribute selector string', () => {
+    expect(hasNestedRule('[data-x="{"] { color: red; }')).toBe(false)
   })
 
   it('detects an ampersand rule nested in a block', () => {
