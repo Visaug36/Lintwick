@@ -15,7 +15,84 @@ import * as csstree from 'css-tree'
 // parsers tend to auto-recover where students would expect a real error
 // (e.g. `/* comment` with no `*/`).
 const MODERN_AT_RULES = /@(container|layer|scope|starting-style|property|when)\b/
-const NESTING_HINT    = /^\s*&|^\s*[.#][\w-]+\s*\{[^}]*[.#]/m
+
+// True when the source contains a rule opened inside another rule — real CSS
+// Nesting, which css-tree does not understand.
+//
+// This was a regex, /^\s*&|^\s*[.#][\w-]+\s*\{[^}]*[.#]/m, whose second
+// alternative matched any selector followed by a block containing '.' or '#'.
+// A hex colour satisfies that, so `.a { color: #fff }` was treated as nested.
+//
+// Depth alone is not enough either: `@media screen { .a { … } }` puts a rule
+// inside a block without any nesting being involved. Conditional at-rules
+// (@media, @supports, @keyframes …) contain rules by design, and they are far
+// too common to route down the WASM path.
+//
+// So track what opened each block. A style rule inside a *style rule* is
+// nesting; a style rule inside an *at-rule* is ordinary CSS.
+export function hasNestedRule(code) {
+  // Work on a copy with comments and string bodies blanked to spaces, keeping
+  // every offset and newline intact. Scanning the raw source instead meant a
+  // section comment above a media query — '/* Layout */\n@media …' — left the
+  // comment inside the prelude, so it failed the '@' test, the at-rule was
+  // classed as a style rule, and its child rule looked like nesting. A comment
+  // merely *mentioning* '&' tripped the check for the same reason.
+  const src = blankCommentsAndStrings(code)
+
+  if (/^\s*&/m.test(src)) return true
+
+  const stack = []      // 'at' | 'style', one entry per open block
+  let preludeStart = 0  // where the current selector/prelude began
+
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i]
+
+    if (c === '{') {
+      const prelude = src.slice(preludeStart, i).trim()
+      // Anything opening inside a style rule is nesting — a nested selector
+      // (`.card { .inner { … } }`) and a nested at-rule (`.a { @media … { … } }`)
+      // are both CSS Nesting, and css-tree parses neither.
+      if (stack[stack.length - 1] === 'style') return true
+      stack.push(prelude.startsWith('@') ? 'at' : 'style')
+      preludeStart = i + 1
+    } else if (c === '}') {
+      stack.pop()
+      preludeStart = i + 1
+    } else if (c === ';') {
+      // Ends a declaration or a statement at-rule; the next prelude starts here.
+      preludeStart = i + 1
+    }
+  }
+  return false
+}
+
+// Replace comment and string contents with spaces, preserving length and
+// newlines so offsets and line-anchored regexes still line up.
+function blankCommentsAndStrings(code) {
+  const out = code.split('')
+  let inStr = null
+  let inComment = false
+
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i]
+    const n = code[i + 1] ?? ''
+
+    if (inComment) {
+      if (c !== '\n') out[i] = ' '
+      if (c === '*' && n === '/') { out[i + 1] = ' '; i++; inComment = false }
+      continue
+    }
+    if (inStr) {
+      if (c === '\\') { out[i] = ' '; if (i + 1 < code.length && code[i + 1] !== '\n') out[i + 1] = ' '; i++; continue }
+      if (c !== '\n') out[i] = ' '
+      if (c === inStr) inStr = null
+      continue
+    }
+    if (c === '/' && n === '*') { out[i] = out[i + 1] = ' '; i++; inComment = true; continue }
+    if (c === '"' || c === "'") { out[i] = ' '; inStr = c; continue }
+  }
+  return out.join('')
+}
 
 let lightningPromise = null
 async function getLightning() {
@@ -31,7 +108,7 @@ async function getLightning() {
 export async function check(code) {
   if (!code.trim()) return []
   const errors = []
-  const useModern = MODERN_AT_RULES.test(code) || NESTING_HINT.test(code)
+  const useModern = MODERN_AT_RULES.test(code) || hasNestedRule(code)
 
   if (useModern) {
     const lightning = await getLightning()

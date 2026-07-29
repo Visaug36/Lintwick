@@ -5,7 +5,17 @@ import { parse } from '@babel/parser'
 // parse throws, record the diagnostic, mask the offending line with whitespace,
 // and re-parse. The loop bounds itself with MAX_ERRORS and stops if the error
 // location doesn't advance (prevents infinite loops on unrecoverable code).
-const MAX_ERRORS = 20
+// Each iteration re-parses source we have deliberately damaged, so late
+// iterations find fewer real bugs and more artifacts. Five is well past
+// what a student can act on at once.
+const MAX_ERRORS = 5
+
+// Iterations are budgeted separately from reported errors. They are not the
+// same thing: an iteration can end up reporting nothing, because the parser
+// rediscovered a line we have already reported. Tying the loop bound to
+// MAX_ERRORS meant those barren iterations consumed the budget and genuine
+// errors further down the file were never reached.
+const MAX_ITERATIONS = 12
 
 export function check(code) {
   if (!code.trim()) return []
@@ -16,17 +26,26 @@ export function runCheck(code, plugins, type) {
   const errors = []
   let working = code
   let lastKey = null
+  // One diagnostic per line, at most. Re-parsing masked source makes the
+  // parser rediscover the same break at shifting columns; those repeats are
+  // artifacts of masking, not separate bugs. A genuine second bug on the
+  // same line is rare, and losing it is much cheaper than showing five
+  // diagnostics for one missing paren.
+  const reportedLines = new Set()
 
-  for (let iter = 0; iter < MAX_ERRORS; iter++) {
+  for (let iter = 0; iter < MAX_ITERATIONS && errors.length < MAX_ERRORS; iter++) {
     try {
+      // sourceType 'module' makes this strict by spec, which is what real
+      // JavaScript does here — so no strictMode override and no allow*
+      // escape hatches. Without them, octal literals, `with`, duplicate
+      // parameter names and `delete x` all reported clean.
+      //
+      // allowAwaitOutsideFunction is not needed to keep top-level await
+      // working: modules permit it natively.
       const ast = parse(working, {
         sourceType:    'module',
         plugins,
         errorRecovery: true,
-        strictMode:    false,
-        allowReturnOutsideFunction:  true,
-        allowAwaitOutsideFunction:   true,
-        allowImportExportEverywhere: true,
       })
       // Collapse cascade WITHIN this parse iteration only.
       // ast.errors typically contains the parser flailing past one bad token
@@ -37,113 +56,44 @@ export function runCheck(code, plugins, type) {
       const iterDiags = (ast.errors ?? [])
         .map(e => toDiag(e, type))
         .filter(d => !isSemanticError(d.message))
-      errors.push(...collapseCascade(iterDiags))
+      for (const d of collapseCascade(iterDiags)) {
+        if (reportedLines.has(d.line)) continue
+        reportedLines.add(d.line)
+        errors.push(d)
+      }
       break
     } catch (err) {
       const diag = toDiag(err, type)
       const key = `${diag.line}:${diag.column}`
       if (key === lastKey) break // no progress → bail
       lastKey = key
-      errors.push(diag)
-      // First try masking ONLY the offending span — that lets the parser
-      // potentially find another error later on the same line. Falls back
-      // to whole-line masking when the span attempt makes no progress on
-      // the next iteration (handled by the `key === lastKey` check above).
-      const spanMasked = maskSpan(working, diag.line, diag.column)
-      working = spanMasked ?? maskLine(working, diag.line)
-      if (working === null) break
-    }
-  }
 
-  // Defense in depth: Babel occasionally accepts unbalanced brackets in
-  // errorRecovery mode (esp. inside template literals or regex). If the
-  // checker came up clean but a hand-rolled bracket scan disagrees, surface
-  // the imbalance so students see it.
-  if (errors.length === 0) {
-    const imbalance = scanBracketBalance(code)
-    if (imbalance) errors.push(imbalance)
+      const isFirstOnLine = !reportedLines.has(diag.line)
+      if (isFirstOnLine) {
+        reportedLines.add(diag.line)
+        errors.push(diag)
+      }
+
+      // How much to blank depends on whether this line is new.
+      //
+      // First error on a line: mask just the offending span, which leaves the
+      // rest of that line intact so the following parse still sees its
+      // brackets. Blanking the whole line can delete an opening brace and
+      // manufacture imbalance errors further down.
+      //
+      // Repeat on a line already reported: the parser is flailing at the same
+      // break, and masking one token at a time would rediscover it for every
+      // remaining iteration — which is exactly how errors later in the file
+      // got starved out. Blank the line outright to guarantee progress.
+      const masked = isFirstOnLine
+        ? (maskSpan(working, diag.line, diag.column) ?? maskLine(working, diag.line))
+        : maskLine(working, diag.line)
+      if (masked === null) break
+      working = masked
+    }
   }
 
   return dedupeExact(errors)
-}
-
-// String/comment/template/regex aware bracket-balance scan. Used only as a
-// fallback — Babel handles the common case correctly.
-function scanBracketBalance(code) {
-  const stack = []
-  const opener = { ')': '(', ']': '[', '}': '{' }
-  const opens  = { '(': ')', '[': ']', '{': '}' }
-  let line = 1, col = 0
-  let mode = 'code' // code | str-double | str-single | str-template | comment-line | comment-block | regex
-  let templateDepth = 0 // nested ${...} inside template literals
-
-  for (let i = 0; i < code.length; i++) {
-    const c = code[i]
-    const n = code[i + 1] ?? ''
-    if (c === '\n') { line++; col = 0; continue }
-    col++
-
-    if (mode === 'comment-line') { if (c === '\n') mode = 'code'; continue }
-    if (mode === 'comment-block') {
-      if (c === '*' && n === '/') { mode = 'code'; i++; col++ }
-      continue
-    }
-    if (mode === 'str-double') {
-      if (c === '\\') { i++; col++; continue }
-      if (c === '"')  mode = 'code'
-      continue
-    }
-    if (mode === 'str-single') {
-      if (c === '\\') { i++; col++; continue }
-      if (c === "'")  mode = 'code'
-      continue
-    }
-    if (mode === 'str-template') {
-      if (c === '\\') { i++; col++; continue }
-      if (c === '`')  mode = 'code'
-      else if (c === '$' && n === '{') { mode = 'code'; templateDepth++; stack.push({ ch: '{', line, col, fromTemplate: true }); i++; col++ }
-      continue
-    }
-    if (mode === 'regex') {
-      if (c === '\\') { i++; col++; continue }
-      if (c === '/')  mode = 'code'
-      continue
-    }
-
-    // mode === 'code'
-    if (c === '/' && n === '/') { mode = 'comment-line'; i++; col++; continue }
-    if (c === '/' && n === '*') { mode = 'comment-block'; i++; col++; continue }
-    if (c === '"')  { mode = 'str-double'; continue }
-    if (c === "'")  { mode = 'str-single'; continue }
-    if (c === '`')  { mode = 'str-template'; continue }
-
-    if (opens[c]) {
-      stack.push({ ch: c, line, col: col - 1 })
-    } else if (opener[c]) {
-      const top = stack.pop()
-      if (!top || top.ch !== opener[c]) {
-        return {
-          line, column: col - 1, severity: 'error',
-          message: `Unexpected '${c}' — no matching '${opener[c]}'`,
-          type: 'Syntax',
-        }
-      }
-      if (c === '}' && top.fromTemplate) {
-        templateDepth--
-        mode = 'str-template'
-      }
-    }
-  }
-
-  if (stack.length) {
-    const t = stack[0]
-    return {
-      line: t.line, column: t.col, severity: 'error',
-      message: `'${t.ch}' was never closed`,
-      type: 'Syntax',
-    }
-  }
-  return null
 }
 
 // Babel surfaces a few binding/scope errors via errorRecovery that aren't
@@ -191,13 +141,18 @@ function maskSpan(code, lineNum, col) {
 // Within one parse iteration, Babel's errorRecovery often emits the same
 // message at adjacent positions — that's the parser flailing past a single
 // bad token. Keep only the first; the rest are noise.
+//
+// The position check is the whole point. Matching on message text alone
+// silently discarded real bugs: three functions each with duplicate parameter
+// names produce "Argument name clash." three times, on three different lines,
+// and only the first survived.
 function collapseCascade(diags) {
   const out = []
-  let lastMsg = null
+  let last = null
   for (const d of diags) {
-    if (d.message === lastMsg) continue
+    if (last && d.message === last.message && d.line === last.line) continue
     out.push(d)
-    lastMsg = d.message
+    last = d
   }
   return out
 }

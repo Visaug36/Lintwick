@@ -1,9 +1,11 @@
 import { LANGUAGES } from '../checkers/index.js'
+import { RUNNABLE, isRunnable } from '../runners/index.js'
 
 export default function TopBar({
   language, onLanguageChange,
   errorCount,
   isDark, onToggleTheme,
+  onRun, isRunning, onStop,
 }) {
   return (
     <header className="topbar">
@@ -34,6 +36,25 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
+        {isRunnable(language) ? (
+          isRunning ? (
+            <button className="run-button run-button-stop" onClick={onStop}>
+              Stop
+            </button>
+          ) : (
+            <button className="run-button" onClick={onRun}>
+              {RUNNABLE[language].label}
+            </button>
+          )
+        ) : (
+          <button
+            className="run-button run-button-disabled"
+            disabled
+            title={RUNNABLE[language]?.reason ?? 'Not runnable'}
+          >
+            Run
+          </button>
+        )}
         {errorCount > 0 && (
           <span
             className="error-badge"

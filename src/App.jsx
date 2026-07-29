@@ -3,6 +3,8 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { createEditor } from './editor/setup.js'
 import { SAMPLES, detectLanguage, REMOTE_LANGUAGES } from './checkers/index.js'
 import { useChecker } from './hooks/useChecker.js'
+import { useRunner } from './hooks/useRunner.js'
+import { RUNNABLE, isRunnable } from './runners/index.js'
 import TopBar      from './components/TopBar.jsx'
 import EditorPane  from './components/EditorPane.jsx'
 import ResultsPane from './components/ResultsPane.jsx'
@@ -40,6 +42,10 @@ export default function App() {
   const languageRef  = useRef(language)
 
   const { diagnostics, isChecking, isSlow, run, debounce, reset } = useChecker()
+  const [activeTab, setActiveTab] = useState('problems')
+  const [stdin, setStdin]         = useState('')
+  const { result: runResult, isRunning, progress: runProgress,
+          execute, cancel, clear: clearRun } = useRunner()
 
   // ── Derived state ────────────────────────────────────────────────────────
   const errorCount  = diagnostics.length
@@ -112,9 +118,17 @@ export default function App() {
     setLanguage(lang)
     languageRef.current = lang
     safeWrite(LS_LANG, lang)
+    clearRun()
     editorRef.current?.setLanguage(lang)
     run(codeRef.current, lang)
-  }, [run])
+  }, [run, clearRun])
+
+  // Execution is always an explicit act. Code can arrive from localStorage or
+  // a shared hash, so nothing runs until the user asks for it.
+  const handleRun = useCallback(() => {
+    setActiveTab('output')
+    execute(codeRef.current, languageRef.current, stdin)
+  }, [execute, stdin])
 
   const handleClear = () => {
     editorRef.current?.setCode('')
@@ -175,6 +189,9 @@ export default function App() {
         errorCount={errorCount}
         isDark={isDark}
         onToggleTheme={() => setIsDark(d => !d)}
+        onRun={handleRun}
+        onStop={cancel}
+        isRunning={isRunning}
       />
 
       <main className="workspace">
@@ -197,6 +214,15 @@ export default function App() {
           onSample={handleSample}
           onRetry={handleRetry}
           codeRef={codeRef}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          runResult={runResult}
+          isRunning={isRunning}
+          runProgress={runProgress}
+          runReason={isRunnable(language) ? null : RUNNABLE[language]?.reason}
+          needsStdin={RUNNABLE[language]?.stdin === true}
+          stdin={stdin}
+          onStdinChange={setStdin}
         />
       </main>
 

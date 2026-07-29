@@ -50,11 +50,15 @@ Note that the backend runs on Render's free tier and sleeps when idle, so the fi
 src/
 ├── App.jsx                 # Main component, editor lifecycle, state
 ├── editor/setup.js         # CodeMirror 6 factory (language + theme compartments)
+├── hooks/useChecker.js     # Debounced, sequence-guarded check dispatch
+├── lib/exportReport.js     # Markdown report builder + download helper
+├── styles/main.css         # All styling
 ├── checkers/
 │   ├── index.js            # Registry, language detection, samples
+│   ├── _worker.js          # Web Worker host for the local checkers
+│   ├── _remote.js          # Backend client for Python/C++/Java/Ruby
 │   ├── javascript.js       # @babel/parser with retry-based multi-error loop
 │   ├── typescript.js       # Same loop with typescript+jsx plugins
-│   ├── python.js           # Hand-rolled Python 3 checker
 │   ├── json.js, html.js, css.js, sql.js, yaml.js
 └── components/ErrorCard.jsx
 ```
@@ -75,21 +79,27 @@ Most JS parsers (acorn, Espree) stop at the first syntax error — so the UI wou
 Fix in [`src/checkers/javascript.js`](src/checkers/javascript.js):
 
 1. Try to parse.
-2. If Babel throws, record the error, **replace that line with whitespace**, try again.
-3. Repeat up to 20 times, bailing if the error location stops advancing.
-4. Collapse consecutive duplicate messages so one missing `{` doesn't produce four cascade errors.
+2. If Babel throws, record the error, **mask the offending token** with whitespace, try again.
+3. Repeat up to 5 times, bailing if the error location stops advancing.
+4. Report at most **one diagnostic per line**.
 
-Result: three bugs in one file → three distinct cards. Same loop powers the TypeScript checker.
+Step 4 matters more than it sounds. Re-parsing source we have deliberately
+damaged makes the parser rediscover the same break at shifting columns, so a
+single missing `)` used to produce five diagnostics — three of them on the same
+line. Capping at one per line keeps genuinely separate bugs while discarding
+the artifacts of masking.
+
+Result: three bugs on three lines → three distinct cards. The same loop powers
+the TypeScript checker.
+
+The parse itself is deliberately strict: `sourceType: 'module'` with no
+`strictMode` override and no `allow*` escape hatches, because modules are
+strict by spec. Without that, `0755`, `with (…)`, `function f(a, a)` and
+`delete x` all parsed clean.
 
 ### Python
 
-`filbert` is the only published Python parser in JS land and it targets Python 2. It fails on basically every Python 3 program. So [`src/checkers/python.js`](src/checkers/python.js) is a hand-rolled walker that catches, in order of frequency:
-
-- Mixed tabs and spaces in indentation
-- Unmatched brackets (`(`, `[`, `{`) with per-line depth tracking
-- Unclosed string literals (including triple-quoted)
-- Missing `:` after `if` / `for` / `def` / `class` / etc. — *depth-aware* so it doesn't false-positive on multi-line bracket groups
-- Bare `=` where `==` was meant inside `if`/`while`/`elif` conditions
+**Python** is checked by CPython itself. The code-sandbox service feeds the source to Python's built-in `compile()`, so the errors reported are precisely the ones CPython reports — including indentation and tab/space mixing, which a hand-written parser tends to get wrong. `compile()` stops at the first error, so the service masks the offending line and recompiles, up to ten times, to surface more than one problem per file.
 
 ### Editor
 
@@ -102,7 +112,7 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 - Live checking on every keystroke (debounced)
 - `⌘↵` / `Ctrl↵` force-check
 - Dark / light theme (swaps CodeMirror's `oneDark` under the hood)
-- Share-via-URL: the current language + code are base64-packed into the hash, so a link reproduces the session
+- Shared links from older versions still resolve: a `#s=` hash carrying base64 language + code is decoded on load. Nothing in the UI produces one any more — the Share button was retired — so this is inbound compatibility only
 - Auto-detect language on paste or file upload (extension + content heuristics)
 - Editorial design: Fraunces / IBM Plex Sans / IBM Plex Mono, warm cream paper in light mode, SVG grain overlay, hairline rules, staggered load-in animations
 
@@ -110,4 +120,4 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 
 ## Stack
 
-Vite · React 18 · CodeMirror 6 · `@babel/parser` · `@codemirror/lint` · `css-tree` · `node-sql-parser` · `js-yaml`
+Vite · React 18 · CodeMirror 6 · `@babel/parser` · `@codemirror/lint` · `css-tree` (classic CSS) · `lightningcss-wasm` (modern CSS — `@container`, `@layer`, nesting — loaded on demand) · `node-sql-parser` · `js-yaml`
