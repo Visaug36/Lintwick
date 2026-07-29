@@ -131,4 +131,26 @@ describe('A6: nesting detection', () => {
     expect(hasNestedRule('.a { content: "{"; }')).toBe(false)
     expect(hasNestedRule('.a { /* { */ color: red; }')).toBe(false)
   })
+
+  // Conditional at-rules contain rules by design. Detecting nesting purely by
+  // brace depth classes every stylesheet using @media as "modern", which is a
+  // wider over-trigger than the hex-colour bug this replaced.
+  it('does not treat an at-rule wrapping rules as nesting', () => {
+    expect(hasNestedRule('@media screen { .a { color: red; } }')).toBe(false)
+    expect(hasNestedRule('@supports (display:grid) { .a { display: grid; } }')).toBe(false)
+    expect(hasNestedRule('@keyframes spin { from { opacity: 0; } to { opacity: 1; } }')).toBe(false)
+    expect(hasNestedRule('@media (max-width:600px){ .a{color:red} .b{color:blue} }')).toBe(false)
+  })
+
+  it('does not let a statement at-rule offset the following selector', () => {
+    expect(hasNestedRule('@import url("x.css");\n.a { color: red; }')).toBe(false)
+  })
+
+  it('still detects real nesting inside an at-rule', () => {
+    expect(hasNestedRule('@media screen { .a { .b { color: red; } } }')).toBe(true)
+  })
+
+  it('detects an ampersand rule nested in a block', () => {
+    expect(hasNestedRule('.btn { color: red; &:hover { color: blue; } }')).toBe(true)
+  })
 })

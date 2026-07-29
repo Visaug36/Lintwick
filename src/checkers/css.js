@@ -21,14 +21,20 @@ const MODERN_AT_RULES = /@(container|layer|scope|starting-style|property|when)\b
 //
 // This was a regex, /^\s*&|^\s*[.#][\w-]+\s*\{[^}]*[.#]/m, whose second
 // alternative matched any selector followed by a block containing '.' or '#'.
-// A hex colour satisfies that, so `.a { color: #fff }` was treated as nested
-// and routed to the 500 KB WASM parser. Nesting is a structural property, so
-// detect it structurally: walk the source and look for a '{' at depth >= 1,
-// skipping strings and comments the way checkStructuralBalance does.
+// A hex colour satisfies that, so `.a { color: #fff }` was treated as nested.
+//
+// Depth alone is not enough either: `@media screen { .a { … } }` puts a rule
+// inside a block without any nesting being involved. Conditional at-rules
+// (@media, @supports, @keyframes …) contain rules by design, and they are far
+// too common to route down the WASM path.
+//
+// So track what opened each block. A style rule inside a *style rule* is
+// nesting; a style rule inside an *at-rule* is ordinary CSS.
 export function hasNestedRule(code) {
   if (/^\s*&/m.test(code)) return true
 
-  let depth = 0
+  const stack = []      // 'at' | 'style', one entry per open block
+  let preludeStart = 0  // where the current selector/prelude began
   let inStr = null
   let inComment = false
 
@@ -49,10 +55,18 @@ export function hasNestedRule(code) {
     if (c === '"' || c === "'") { inStr = c; continue }
 
     if (c === '{') {
-      if (depth >= 1) return true
-      depth++
+      const prelude = code.slice(preludeStart, i).trim()
+      const kind = prelude.startsWith('@') ? 'at' : 'style'
+      // A style rule opening inside another style rule is CSS Nesting.
+      if (kind === 'style' && stack[stack.length - 1] === 'style') return true
+      stack.push(kind)
+      preludeStart = i + 1
     } else if (c === '}') {
-      if (depth > 0) depth--
+      stack.pop()
+      preludeStart = i + 1
+    } else if (c === ';') {
+      // Ends a declaration or a statement at-rule; the next prelude starts here.
+      preludeStart = i + 1
     }
   }
   return false
