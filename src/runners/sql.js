@@ -8,11 +8,42 @@ const SQLJS_BASE = `https://cdn.jsdelivr.net/npm/sql.js@${SQLJS_VERSION}/dist/`
 
 let sqlPromise = null
 
+// sql-wasm.js is a UMD bundle, not an ES module. Dynamic import() of it
+// resolves to an empty namespace — no default export, and no global either,
+// because ESM evaluation does not run it as a classic script. It has to be
+// loaded with a script tag, which is what sql.js's own browser docs do.
+//
+// esm.sh's ESM-wrapped build is not an alternative: its shim makes the bundle
+// take sql.js's Node branch, which fails on fs.readFileSync.
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`)
+    if (existing) {
+      if (existing.dataset.loaded === 'true') return resolve()
+      existing.addEventListener('load', () => resolve())
+      existing.addEventListener('error', () => reject(new Error(`failed to load ${src}`)))
+      return
+    }
+    const el = document.createElement('script')
+    el.src = src
+    el.addEventListener('load', () => { el.dataset.loaded = 'true'; resolve() })
+    el.addEventListener('error', () => reject(new Error(`failed to load ${src}`)))
+    document.head.appendChild(el)
+  })
+}
+
 function loadSql(onProgress) {
   if (!sqlPromise) {
     onProgress?.('Downloading the SQLite engine (first run only)…')
-    sqlPromise = import(/* @vite-ignore */ `${SQLJS_BASE}sql-wasm.js`)
-      .then(m => (m.default ?? globalThis.initSqlJs)({ locateFile: (f) => SQLJS_BASE + f }))
+    sqlPromise = loadScript(`${SQLJS_BASE}sql-wasm.js`)
+      .then(() => {
+        if (typeof globalThis.initSqlJs !== 'function') {
+          throw new Error('sql.js loaded but did not register initSqlJs')
+        }
+        // locateFile tells the bundle where its .wasm sibling lives; without
+        // it the fetch is resolved against our own origin and 404s.
+        return globalThis.initSqlJs({ locateFile: (f) => SQLJS_BASE + f })
+      })
       .catch((err) => { sqlPromise = null; throw err })
   }
   return sqlPromise
