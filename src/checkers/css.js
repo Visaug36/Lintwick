@@ -15,7 +15,48 @@ import * as csstree from 'css-tree'
 // parsers tend to auto-recover where students would expect a real error
 // (e.g. `/* comment` with no `*/`).
 const MODERN_AT_RULES = /@(container|layer|scope|starting-style|property|when)\b/
-const NESTING_HINT    = /^\s*&|^\s*[.#][\w-]+\s*\{[^}]*[.#]/m
+
+// True when the source contains a rule opened inside another rule — real CSS
+// Nesting, which css-tree does not understand.
+//
+// This was a regex, /^\s*&|^\s*[.#][\w-]+\s*\{[^}]*[.#]/m, whose second
+// alternative matched any selector followed by a block containing '.' or '#'.
+// A hex colour satisfies that, so `.a { color: #fff }` was treated as nested
+// and routed to the 500 KB WASM parser. Nesting is a structural property, so
+// detect it structurally: walk the source and look for a '{' at depth >= 1,
+// skipping strings and comments the way checkStructuralBalance does.
+export function hasNestedRule(code) {
+  if (/^\s*&/m.test(code)) return true
+
+  let depth = 0
+  let inStr = null
+  let inComment = false
+
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i]
+    const n = code[i + 1] ?? ''
+
+    if (inComment) {
+      if (c === '*' && n === '/') { inComment = false; i++ }
+      continue
+    }
+    if (inStr) {
+      if (c === '\\') { i++; continue }
+      if (c === inStr) inStr = null
+      continue
+    }
+    if (c === '/' && n === '*') { inComment = true; i++; continue }
+    if (c === '"' || c === "'") { inStr = c; continue }
+
+    if (c === '{') {
+      if (depth >= 1) return true
+      depth++
+    } else if (c === '}') {
+      if (depth > 0) depth--
+    }
+  }
+  return false
+}
 
 let lightningPromise = null
 async function getLightning() {
@@ -31,7 +72,7 @@ async function getLightning() {
 export async function check(code) {
   if (!code.trim()) return []
   const errors = []
-  const useModern = MODERN_AT_RULES.test(code) || NESTING_HINT.test(code)
+  const useModern = MODERN_AT_RULES.test(code) || hasNestedRule(code)
 
   if (useModern) {
     const lightning = await getLightning()

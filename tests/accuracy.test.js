@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { check as js } from '../src/checkers/javascript.js'
 import { check as sql } from '../src/checkers/sql.js'
+import { hasNestedRule } from '../src/checkers/css.js'
 
 describe('A1: regex literals are not scanned as code', () => {
   it('accepts a brace inside a regex character class', async () => {
@@ -109,5 +110,25 @@ describe('A4: SQL reports the real position', () => {
   it('reports a non-zero column when the parser gives one', async () => {
     const d = await sql('SELECT id\nFROM users\nWHERE ORDER BY name;')
     expect(d[0].column).toBeGreaterThan(0)
+  })
+})
+
+describe('A6: nesting detection', () => {
+  it('does not treat a hex colour as nesting', () => {
+    expect(hasNestedRule('.a { color: #fff; }')).toBe(false)
+    expect(hasNestedRule('.btn { background: #0af; border: 1px solid #333; }')).toBe(false)
+  })
+
+  it('does not treat a plain rule as nesting', () => {
+    expect(hasNestedRule('body { margin: 0; }')).toBe(false)
+  })
+
+  it('detects a genuinely nested rule', () => {
+    expect(hasNestedRule('.card { .inner { color: red; } }')).toBe(true)
+  })
+
+  it('ignores braces inside strings and comments', () => {
+    expect(hasNestedRule('.a { content: "{"; }')).toBe(false)
+    expect(hasNestedRule('.a { /* { */ color: red; }')).toBe(false)
   })
 })
