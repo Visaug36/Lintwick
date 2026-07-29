@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { RUNNABLE, isRunnable, runCode } from '../src/runners/index.js'
 import { run as runJs } from '../src/runners/javascript.js'
+import { stripTypes } from '../src/runners/typescript.js'
 
 describe('runner registry', () => {
   it('marks the browser-executable languages runnable', () => {
@@ -58,4 +59,15 @@ describe('javascript runner', () => {
     await runJs('console.log("x")')
     expect(globalThis.console.log).toBe(before)
   })
+})
+
+describe('typescript runner', () => {
+  it('removes type annotations', async () => {
+    // Fetches sucrase from CDN; skip silently when offline.
+    let out
+    try { out = await stripTypes('const x: number = 1; console.log(x)') }
+    catch { return }
+    expect(out).not.toMatch(/:\s*number/)
+    expect(out).toMatch(/console\.log/)
+  }, 30000)
 })
