@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { RUNNABLE, isRunnable, runCode } from '../src/runners/index.js'
 import { run as runJs } from '../src/runners/javascript.js'
 import { stripTypes } from '../src/runners/typescript.js'
+import { formatTable } from '../src/runners/sql.js'
+import { run as runHtml } from '../src/runners/html.js'
 
 describe('runner registry', () => {
   it('marks the browser-executable languages runnable', () => {
@@ -70,4 +72,26 @@ describe('typescript runner', () => {
     expect(out).not.toMatch(/:\s*number/)
     expect(out).toMatch(/console\.log/)
   }, 30000)
+})
+
+describe('sql table formatting', () => {
+  it('pads columns to a fixed width', () => {
+    const t = formatTable(['id', 'name'], [[1, 'ann'], [22, 'bo']])
+    const [head, rule, r1, r2] = t.split('\n')
+    expect(head).toMatch(/^id\s+name/)
+    expect(rule).toMatch(/^─+\s+─+$/)
+    expect(r1.indexOf('ann')).toBe(r2.indexOf('bo'))
+  })
+
+  it('renders NULL rather than an empty cell', () => {
+    expect(formatTable(['a'], [[null]])).toMatch(/NULL/)
+  })
+})
+
+describe('html runner', () => {
+  it('returns the source as a preview', async () => {
+    const r = await runHtml('<h1>hi</h1>')
+    expect(r.preview).toBe('<h1>hi</h1>')
+    expect(r.exitStatus).toBe('ok')
+  })
 })
