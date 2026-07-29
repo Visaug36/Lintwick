@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { RUNNABLE, isRunnable, runCode } from '../src/runners/index.js'
+import { run as runJs } from '../src/runners/javascript.js'
 
 describe('runner registry', () => {
   it('marks the browser-executable languages runnable', () => {
@@ -23,5 +24,38 @@ describe('runner registry', () => {
 
   it('rejects running a non-runnable language', async () => {
     await expect(runCode('cpp', 'int main(){}')).rejects.toThrow(/not runnable/i)
+  })
+})
+
+describe('javascript runner', () => {
+  it('captures console.log output', async () => {
+    const r = await runJs('console.log("hello"); console.log(1 + 1)')
+    expect(r.stdout).toContain('hello')
+    expect(r.stdout).toContain('2')
+    expect(r.exitStatus).toBe('ok')
+  })
+
+  it('captures thrown errors as stderr without failing the call', async () => {
+    const r = await runJs('throw new Error("boom")')
+    expect(r.stderr).toMatch(/boom/)
+    expect(r.exitStatus).toBe('error')
+  })
+
+  it('reports a timeout rather than hanging', async () => {
+    const r = await runJs('await new Promise(r => setTimeout(r, 5000))', '', { timeoutMs: 300 })
+    expect(r.timedOut).toBe(true)
+    expect(r.exitStatus).toBe('timeout')
+  }, 10000)
+
+  it('serialises objects readably', async () => {
+    const r = await runJs('console.log({ a: 1, b: [2, 3] })')
+    expect(r.stdout).toMatch(/a/)
+    expect(r.stdout).toMatch(/2/)
+  })
+
+  it('restores the real console afterwards', async () => {
+    const before = globalThis.console.log
+    await runJs('console.log("x")')
+    expect(globalThis.console.log).toBe(before)
   })
 })
