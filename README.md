@@ -93,9 +93,14 @@ Result: three bugs on three lines → three distinct cards. The same loop powers
 the TypeScript checker.
 
 The parse itself is deliberately strict: `sourceType: 'module'` with no
-`strictMode` override and no `allow*` escape hatches, because modules are
-strict by spec. Without that, `0755`, `with (…)`, `function f(a, a)` and
-`delete x` all parsed clean.
+`strictMode` override, because modules are strict by spec. Without that,
+`0755`, `with (…)`, `function f(a, a)` and `delete x` all parsed clean.
+
+There is exactly one exception. `allowReturnOutsideFunction` is on, so a
+top-level `return` is accepted even though a real module would reject it —
+people paste fragments lifted from inside a function constantly, and flagging
+that reports on how the snippet was pasted rather than on the code. The flag
+governs return placement only; nothing else is loosened.
 
 ### Python
 

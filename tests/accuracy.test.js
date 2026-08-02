@@ -53,10 +53,14 @@ describe('A2: strict-mode violations are reported', () => {
     expect(d[0].message).toMatch(/delet/i)
   })
 
-  it('reports top-level return, which is invalid in a module', async () => {
-    const d = await js('return 42;')
-    expect(d.length).toBeGreaterThanOrEqual(1)
-    expect(d[0].message).toMatch(/return/i)
+  // Deliberately NOT reported, despite being invalid in a real module.
+  // People paste fragments lifted from inside a function constantly, and
+  // flagging that says something about how the snippet was pasted rather
+  // than about the code. This is the single strictness exception; the tests
+  // above pin that everything else stayed strict.
+  it('accepts top-level return, so pasted fragments are not flagged', async () => {
+    expect(await js('return 42;')).toEqual([])
+    expect(await js('const x = 1;\nif (x) {\n  return x * 2;\n}')).toEqual([])
   })
 
   it('still accepts top-level await, which modules permit', async () => {

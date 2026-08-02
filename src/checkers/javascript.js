@@ -36,16 +36,24 @@ export function runCheck(code, plugins, type) {
   for (let iter = 0; iter < MAX_ITERATIONS && errors.length < MAX_ERRORS; iter++) {
     try {
       // sourceType 'module' makes this strict by spec, which is what real
-      // JavaScript does here — so no strictMode override and no allow*
-      // escape hatches. Without them, octal literals, `with`, duplicate
-      // parameter names and `delete x` all reported clean.
+      // JavaScript does here. Dropping the old strictMode:false override is
+      // what lets octal literals, `with`, duplicate parameter names and
+      // `delete x` be reported at all — they were all silently clean before.
       //
-      // allowAwaitOutsideFunction is not needed to keep top-level await
-      // working: modules permit it natively.
+      // allowReturnOutsideFunction is the one exception, and it is a product
+      // decision rather than a correctness one. A bare top-level `return` is
+      // genuinely invalid, but people paste fragments lifted from inside a
+      // function all the time, and flagging that is noise about how the
+      // snippet was pasted rather than about the code. Strictness everywhere
+      // else is unaffected — this flag only governs return placement.
+      //
+      // allowAwaitOutsideFunction is deliberately NOT set: modules permit
+      // top-level await natively, so it would buy nothing.
       const ast = parse(working, {
         sourceType:    'module',
         plugins,
         errorRecovery: true,
+        allowReturnOutsideFunction: true,
       })
       // Collapse cascade WITHIN this parse iteration only.
       // ast.errors typically contains the parser flailing past one bad token
