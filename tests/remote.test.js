@@ -104,6 +104,23 @@ describe('checkRemote', () => {
     expect(d[0].message).toContain('Cannot reach')
   }, 5000)
 
+  it('retries once after a timeout instead of giving up (cold start fix)', async () => {
+    let attempts = 0
+    globalThis.fetch = vi.fn(async () => {
+      attempts++
+      if (attempts === 1) {
+        const err = new Error('The operation was aborted')
+        err.name = 'AbortError'
+        throw err
+      }
+      return mockResponse({ diagnostics: [] })
+    })
+
+    const d = await checkRemote('python', 'unique-code-timeout ' + Math.random())
+    expect(attempts).toBe(2)
+    expect(d).toEqual([])
+  }, 5000)
+
   it('caches successful results so duplicate requests skip the network', async () => {
     let calls = 0
     globalThis.fetch = vi.fn(async () => {

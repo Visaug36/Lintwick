@@ -9,6 +9,10 @@ import TopBar      from './components/TopBar.jsx'
 import EditorPane  from './components/EditorPane.jsx'
 import ResultsPane from './components/ResultsPane.jsx'
 import Footer      from './components/Footer.jsx'
+import WarmupScreen from './components/WarmupScreen.jsx'
+import WarmupBanner from './components/WarmupBanner.jsx'
+import { useBackendStatus } from './hooks/useBackendStatus.js'
+import { startWarmup, IS_LOCAL_BACKEND } from './checkers/_backend.js'
 
 // Persistence: remember language + theme across sessions. Keys namespaced;
 // reads guarded so blocked-storage / SSR fall through to defaults.
@@ -42,6 +46,14 @@ export default function App() {
   const languageRef  = useRef(language)
 
   const { diagnostics, isChecking, isSlow, run, debounce, reset } = useChecker()
+
+  // Compiler-server warm-up: ping it the moment the page opens so it's awake
+  // by the time someone checks Python/C++/Java/Ruby. See checkers/_backend.js.
+  const backend = useBackendStatus()
+  const [screenDismissed, setScreenDismissed] = useState(false)
+  useEffect(() => { startWarmup() }, [])
+  const showWarmupScreen =
+    backend.status === 'waking' && !screenDismissed && !IS_LOCAL_BACKEND
   const [activeTab, setActiveTab] = useState('problems')
   const [stdin, setStdin]         = useState('')
   const { result: runResult, isRunning, progress: runProgress,
@@ -210,6 +222,8 @@ export default function App() {
           isClean={isClean}
           showLoading={showLoading}
           isRemote={isRemoteLang}
+          backendStatus={backend.status}
+          backendElapsed={backend.elapsed}
           onJumpTo={handleJumpTo}
           onSample={handleSample}
           onRetry={handleRetry}
@@ -227,6 +241,20 @@ export default function App() {
       </main>
 
       <Footer />
+
+      {!showWarmupScreen && (
+        <WarmupBanner
+          status={backend.status}
+          elapsed={backend.elapsed}
+          onRetry={() => startWarmup()}
+        />
+      )}
+      {showWarmupScreen && (
+        <WarmupScreen
+          elapsed={backend.elapsed}
+          onDismiss={() => setScreenDismissed(true)}
+        />
+      )}
     </div>
   )
 }
