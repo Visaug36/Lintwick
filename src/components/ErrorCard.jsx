@@ -1,14 +1,19 @@
 import { useState } from 'react'
+import { classifyDiagnostic } from '../lib/errorKind.js'
 
 export default function ErrorCard({ index, diagnostic, code, onJumpTo, onRetry }) {
   const lines      = code.split('\n')
   const lineText   = lines[(diagnostic.line ?? 1) - 1] ?? ''
   const col        = diagnostic.column ?? 0
-  const before     = lineText.slice(0, col)
+  // Drop the line's leading indentation from the snippet (unless the error
+  // points into it), so deeply nested lines don't push the code off the card.
+  const indent     = Math.min(lineText.match(/^\s*/)[0].length, col)
+  const before     = lineText.slice(indent, col)
   const token      = lineText.slice(col, col + 1) || ' '
   const after      = lineText.slice(col + 1)
   const num        = String(index + 1).padStart(2, '0')
   const isNetwork  = diagnostic.type === 'Network'
+  const { kind, label: kindLabel } = classifyDiagnostic(diagnostic)
 
   const [copied, setCopied] = useState(false)
   const handleCopy = async (e) => {
@@ -32,7 +37,7 @@ export default function ErrorCard({ index, diagnostic, code, onJumpTo, onRetry }
 
   return (
     <article
-      className={`error-card${isNetwork ? ' error-card--network' : ''}`}
+      className={`error-card kind-${kind}${isNetwork ? ' error-card--network' : ''}`}
       onClick={handleJump}
       onKeyDown={e => { if (!isNetwork && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleJump() } }}
       role={isNetwork ? 'alert' : 'button'}
@@ -44,8 +49,8 @@ export default function ErrorCard({ index, diagnostic, code, onJumpTo, onRetry }
       <span className="error-num" aria-hidden="true">{num}</span>
       <div className="error-body">
         <div className="error-meta">
-          {!isNetwork && <span className="error-loc">Line {diagnostic.line}, Col {col + 1}</span>}
-          <span className="error-type-badge">{diagnostic.type}</span>
+          <span className="error-kind">{kindLabel}</span>
+          {!isNetwork && <span className="error-loc">Line {diagnostic.line}, col {col + 1}</span>}
           {isNetwork && onRetry ? (
             <button
               className="error-retry-btn"
