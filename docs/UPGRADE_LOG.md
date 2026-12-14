@@ -160,3 +160,89 @@ Nov 20, 2026.
 - This work session could not reach `lintwick.pages.dev` or the Render URL
   (network policy), and no browser was available for screenshots, so the UI was
   checked with component tests instead. Render's log API was unavailable at the time.
+
+---
+
+## Phase 2: New look (Dec 14, 2026)
+
+Branch: `phase-2-restyle` (built on `phase-1-fixes`, which was not merged yet).
+
+### 2.1 Three directions
+
+Drawn as a design canvas with a mockup of the main screen, palettes for light
+and dark, and fonts for each:
+
+| Direction | Idea | Fonts |
+|---|---|---|
+| 1. Study Cards | Soft pastel card per kind of mistake, rounded, friendly | Lexend + JetBrains Mono |
+| 2. Night Shift | Dark code-editor panels, green accent, coloured error chips | Space Grotesk + JetBrains Mono |
+| 3. Red Pen Notebook | Squared paper, red-pen circles, handwritten teacher notes | Inter + Caveat + Fira Code |
+
+**Naram picked "1 and 2, day and night"**: Study Cards is the light (day)
+theme and Night Shift is the dark (night) theme.
+
+Decision made on the way: one font set for both modes (Lexend for reading,
+JetBrains Mono for code), so switching theme doesn't change the shape of the
+text under the student's eyes. Night Shift keeps its own character through
+colours, tighter corners, mono error chips and uppercase tabs.
+
+### 2.2 What changed
+
+- **`src/styles/main.css`, rewritten.** Day and night are two sets of CSS
+  variables (`:root` and `[data-theme="dark"]`): colours, radii, shadows. One
+  layout, one set of class names. Day: warm paper `#FBF8F3`, white panels with
+  20px corners, indigo accent `#4B4BC8`, whole cards in pastel. Night: `#0A0E14`
+  / `#0D1117` / `#161B22` panels with 12px corners, green accent `#7EE787`,
+  dark cards with a coloured chip. The phase 1 warm-up screen and banner now use
+  the same variables.
+- **`src/lib/errorKind.js` (new).** Sorts each error into a kind from its
+  message: brackets, indentation, missing symbol, quotes, other syntax, warning,
+  connection. Each kind has its own colour pair. Tests: `tests/errorKind.test.js`.
+- **`ErrorCard.jsx`.** Shows the kind ("BRACKETS", "INDENTATION"…) instead of
+  the parser's internal type, colours the card by kind, and trims the line's
+  leading indentation from the code snippet so nested lines stay on the card.
+- **`TopBar.jsx`.** New brand mark `{ }`, tagline "find every mistake, learn
+  every fix", language picker as a pill, "N problems" badge, Run as the main
+  button, ☾ / ☀ toggle labelled "night mode" / "day mode".
+- **`src/editor/themes.js` (new).** Syntax colours for day and night (replaces
+  CodeMirror's One Dark, which was removed from `package.json`).
+  `@lezer/highlight` is now a direct dependency (it was already installed as part
+  of CodeMirror).
+- **`setup.js`.** Bigger code font (14.5px), wavy underlines on errors, colours
+  from the CSS variables.
+- **`App.jsx`.** With no saved choice, the app follows the device's light/dark
+  setting; a choice is saved only when the toggle is pressed. The browser's
+  `theme-color` follows the mode.
+- **Code ligatures off**, so `=>`, `!=` and `**` look exactly as typed.
+- **Icon.** New `public/icon.svg` (white braces with a coral dot on indigo) and
+  regenerated `favicon.png`, `icon-32/180/192/512.png` with a small Pillow
+  script. `index.html` and `manifest.webmanifest` use the new colours, fonts and
+  description.
+- **Copy.** "Your code", "Ready when you are.", "Your Python looks good.", "Made by".
+- **Phone layout.** Under 900px the page scrolls as one column; the language
+  picker gets its own row and Run stretches to fill the next.
+
+### 2.3 Accessibility checks
+
+Contrast was computed for every text/background pair in both themes (WCAG):
+all body text, labels and card text are 4.7:1 or higher (most 5.5–9:1); line
+numbers were darkened to pass. Real `<button>`s throughout, 40px+ controls,
+visible focus ring in the accent colour, cards still keyboard-reachable
+(Enter jumps to the line), animations off under `prefers-reduced-motion`.
+
+### 2.4 Screenshots
+
+A headless Chromium from the `@sparticuz/chromium` npm package (Playwright's
+own browser download was blocked in this environment) driven by
+`puppeteer-core`, outside the repo, against `npm run dev` plus a local
+code-sandbox in host mode. Saved in `docs/screenshots/`:
+
+- `before-day.png`, `before-night.png`: the old editorial look (from `main`)
+- `after-day.png`, `after-night.png`: day with the Python sample, night with the JavaScript sample
+- `after-phone-day.png`, `after-phone-night.png`: 390×844
+- `warmup-screen-day.png`: the phase 1 loading screen in the new style (mocked sleeping server)
+
+### 2.5 Results
+
+`npm test`: 14 files, 99 tests pass. `npm run build` passes. A clean `npm ci`
+with npm 10 works.

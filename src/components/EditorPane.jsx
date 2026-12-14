@@ -6,7 +6,7 @@ export default function EditorPane({
   return (
     <div className="pane pane-input">
       <div className="pane-label">
-        <span className="pane-label-text">Input</span>
+        <span className="pane-label-text">Your code</span>
         <span className="pane-label-rule" aria-hidden="true" />
       </div>
 

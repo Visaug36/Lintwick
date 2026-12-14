@@ -1,12 +1,12 @@
 {
   "name": "Lintwick",
   "short_name": "Lintwick",
-  "description": "Surface every syntax error in your code across 8 languages.",
+  "description": "Find every syntax error in your code across 11 languages, and learn how to fix it.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F4F1EA",
-  "theme_color": "#F4F1EA",
+  "background_color": "#FBF8F3",
+  "theme_color": "#4B4BC8",
   "icons": [
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }

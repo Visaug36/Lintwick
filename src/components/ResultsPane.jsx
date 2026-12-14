@@ -104,10 +104,10 @@ export default function ResultsPane({
 function EmptyState({ langLabel, onSample }) {
   return (
     <div className="empty-state">
-      <p className="empty-heading">Ready to inspect.</p>
+      <p className="empty-heading">Ready when you are.</p>
       <p className="empty-sub">
-        Currently checking <strong>{langLabel}</strong>. Paste code, upload a file, or
-        load a broken sample to see errors surface inline as you type.
+        Checking <strong>{langLabel}</strong>. Paste or type your code, upload a file, or
+        load a broken sample. Every mistake shows up as a card here, as you type.
       </p>
       <div className="empty-actions">
         <button
@@ -156,9 +156,9 @@ function LoadingState({ langLabel, isRemote, isWaking, elapsed }) {
 function CleanState({ langLabel }) {
   return (
     <div className="clean-state">
-      <span className="clean-icon">✓</span>
+      <span className="clean-icon" aria-hidden="true">✓</span>
       <p className="clean-heading">No syntax errors found</p>
-      <p className="clean-sub">{langLabel} — looks good.</p>
+      <p className="clean-sub">Your {langLabel} looks good.</p>
     </div>
   )
 }
