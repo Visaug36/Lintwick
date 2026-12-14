@@ -3,6 +3,7 @@ import ErrorCard from './ErrorCard.jsx'
 import OutputPane from './OutputPane.jsx'
 import StatsPane from './StatsPane.jsx'
 import { buildMarkdownReport, downloadText } from '../lib/exportReport.js'
+import { LANGUAGES } from '../checkers/index.js'
 
 export default function ResultsPane({
   language,
@@ -18,7 +19,7 @@ export default function ResultsPane({
   needsStdin, stdin, onStdinChange,
 }) {
   const errorCount = diagnostics.length
-  const langLabel  = language === 'cpp' ? 'C++' : language[0].toUpperCase() + language.slice(1)
+  const langLabel  = LANGUAGES.find(l => l.id === language)?.label ?? language
   const [exportStatus, setExportStatus] = useState(null)
 
   const handleExport = async () => {
@@ -68,7 +69,6 @@ export default function ResultsPane({
           <button
             className="diag-export"
             onClick={handleExport}
-            aria-label="Copy diagnostic report"
             title="Copy a markdown report of all errors"
           >
             {exportStatus ?? 'Copy report'}

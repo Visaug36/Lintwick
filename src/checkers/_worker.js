@@ -29,7 +29,15 @@ self.addEventListener('message', async (event) => {
         self.postMessage({ id, diagnostics: [] })
         return
       }
-      const mod = await loader()
+      let mod
+      try {
+        mod = await loader()
+      } catch {
+        // The checker's code couldn't be downloaded (offline?). The page
+        // turns this into a "couldn't load the checker" card.
+        self.postMessage({ id, diagnostics: 'load-failed' })
+        return
+      }
       checker = mod.check
       cache.set(language, checker)
     }

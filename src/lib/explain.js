@@ -33,8 +33,8 @@ const ENTRIES = [
     what: 'You opened a {name} {1} but never closed it with {close}.',
     why: 'Long function calls and lists that span several lines make it easy to lose track of brackets.',
     fix: 'Add {close} where the call or list should end. Count the opening and closing brackets on the line: they should match.',
-    before: 'print("Hello, " + name',
-    after: 'print("Hello, " + name)',
+    before: 'nums = {1}1, 2, 3',
+    after: 'nums = {1}1, 2, 3{close}',
   },
   {
     id: 'py-unmatched', langs: ['python'], match: /unmatched '([)\]}])'/,
@@ -42,8 +42,8 @@ const ENTRIES = [
     what: 'Python found a closing {1} but no opening {close} for it.',
     why: 'Usually one bracket too many was typed, or the opening one was deleted.',
     fix: 'Remove the extra {1}, or add the missing {close} where it should start.',
-    before: 'total = (1 + 2))',
-    after: 'total = (1 + 2)',
+    before: 'nums = {close}1, 2, 3{1}{1}',
+    after: 'nums = {close}1, 2, 3{1}',
   },
   {
     id: 'py-bracket-mismatch', langs: ['python'], match: /closing parenthesis '(.)' does not match opening parenthesis '(.)'/,
@@ -645,8 +645,8 @@ export function explainDiagnostic(diagnostic, language) {
       what: fill(e.what, m),
       why: fill(e.why, m),
       fix: fill(e.fix, m),
-      before: e.before,
-      after: e.after,
+      before: fill(e.before, m),
+      after: fill(e.after, m),
     }
   }
   const { kind } = classifyDiagnostic(diagnostic)

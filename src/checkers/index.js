@@ -40,7 +40,12 @@ async function getWorker() {
       })
       worker = w
       return w
-    }).catch(() => null)
+    }).catch(() => {
+      // Couldn't download the worker (offline?). Forget the failure so the
+      // next check tries again once the connection is back.
+      workerPromise = null
+      return null
+    })
   }
   return workerPromise
 }
@@ -58,12 +63,25 @@ const FALLBACK_LOADERS = {
 }
 const fallbackCache = new Map()
 
+/**
+ * The card shown when a checker's code couldn't be downloaded. Without it a
+ * failed download would read as "No syntax errors found", which is wrong.
+ * Typed 'Network' so it gets a Retry button and never counts as a mistake.
+ */
+export function checkerUnavailable(language) {
+  const label = LANGUAGES.find(l => l.id === language)?.label ?? language
+  return [{
+    line: 1, column: 0, severity: 'error', type: 'Network',
+    message: `Couldn't load the ${label} checker. Check your connection, then press Retry.`,
+  }]
+}
+
 async function checkLocally(language, code) {
   const w = await getWorker()
   if (w) {
     return new Promise((resolve) => {
       const id = nextId++
-      pending.set(id, resolve)
+      pending.set(id, d => resolve(d === 'load-failed' ? checkerUnavailable(language) : d))
       w.postMessage({ id, language, code })
     })
   }
@@ -73,7 +91,8 @@ async function checkLocally(language, code) {
   if (!checker) {
     const loader = FALLBACK_LOADERS[language]
     if (!loader) return []
-    const mod = await loader()
+    let mod
+    try { mod = await loader() } catch { return checkerUnavailable(language) }
     checker = mod.check
     fallbackCache.set(language, checker)
   }

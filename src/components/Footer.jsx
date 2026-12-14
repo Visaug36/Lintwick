@@ -9,7 +9,7 @@ export default function Footer() {
         href="https://github.com/Visaug36"
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Naram's GitHub profile"
+        aria-label="@Visaug36 on GitHub (opens in a new tab)"
       >
         @Visaug36 <span className="footer-arrow">↗</span>
       </a>
