@@ -2,7 +2,7 @@
 // contains 2-4 distinct bugs the corresponding checker should catch — they
 // also serve as a quick smoke-test of multi-error reporting.
 export const SAMPLES = {
-  javascript: `// Three distinct errors — all surface at once
+  javascript: `// Three bugs. The last one (a missing {) shows up on several lines
 function fetchUser(id) {
   const user = {
     id: id,

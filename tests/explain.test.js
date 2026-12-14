@@ -112,3 +112,16 @@ describe('explainDiagnostic', () => {
     expect(new Set(CATALOGUE_IDS).size).toBe(CATALOGUE_IDS.length)
   })
 })
+
+describe('before/after examples follow the bracket in the message', () => {
+  it('uses [ ] for an unclosed square bracket', () => {
+    const h = explainDiagnostic({ message: "'[' was never closed" }, 'python')
+    expect(h.before).toBe('nums = [1, 2, 3')
+    expect(h.after).toBe('nums = [1, 2, 3]')
+  })
+  it('uses ( ) for an extra closing parenthesis', () => {
+    const h = explainDiagnostic({ message: "unmatched ')'" }, 'python')
+    expect(h.before).toBe('nums = (1, 2, 3))')
+    expect(h.after).toBe('nums = (1, 2, 3)')
+  })
+})
