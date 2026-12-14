@@ -7,6 +7,7 @@ export default function ResultsPane({
   language,
   diagnostics,
   isEmpty, isClean, showLoading, isRemote,
+  backendStatus, backendElapsed,
   onJumpTo, onSample, onRetry,
   codeRef,
   activeTab, onTabChange,
@@ -79,7 +80,12 @@ export default function ResultsPane({
         ) : isEmpty ? (
           <EmptyState langLabel={langLabel} onSample={onSample} />
         ) : showLoading ? (
-          <LoadingState langLabel={langLabel} isRemote={isRemote} />
+          <LoadingState
+            langLabel={langLabel}
+            isRemote={isRemote}
+            isWaking={isRemote && (backendStatus === 'waking' || backendStatus === 'checking')}
+            elapsed={backendElapsed}
+          />
         ) : isClean ? (
           <CleanState langLabel={langLabel} />
         ) : (
@@ -122,18 +128,25 @@ function EmptyState({ langLabel, onSample }) {
   )
 }
 
-function LoadingState({ langLabel, isRemote }) {
+function LoadingState({ langLabel, isRemote, isWaking, elapsed }) {
   return (
     <div className="loading-state" role="status">
       <div className="loading-pulse" aria-hidden="true">
         <span /><span /><span />
       </div>
       <p className="loading-heading">
-        {isRemote ? `Checking with the ${langLabel} compiler…` : `Checking ${langLabel}…`}
+        {isWaking
+          ? 'Starting the compiler server…'
+          : isRemote ? `Checking with the ${langLabel} compiler…` : `Checking ${langLabel}…`}
       </p>
-      {isRemote && (
+      {isWaking ? (
         <p className="loading-sub">
-          First check after idle takes about 30 seconds — the syntax server is waking up.
+          This can take up to a minute the first time ({elapsed}s so far). Your {langLabel} check
+          will run as soon as it's ready.
+        </p>
+      ) : isRemote && (
+        <p className="loading-sub">
+          Real {langLabel} compiler, running on our server. This usually takes a second or two.
         </p>
       )}
     </div>

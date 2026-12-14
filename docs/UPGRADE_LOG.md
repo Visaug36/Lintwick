@@ -1,0 +1,162 @@
+# Lintwick 2.0 upgrade log
+
+A running record of the Lintwick 2.0 upgrade: each phase, the commands run and
+why, the decisions made, and the problems hit. Covers both repositories:
+
+- **Frontend:** `Visaug36/Lintwick` (React + Vite, deployed on Cloudflare Pages from `main`)
+- **Backend:** `Visaug36/code-sandbox` (Express + real compilers, deployed on Render's free tier)
+
+---
+
+## Phase 0: Recon (Dec 13, 2026)
+
+Goal: understand the project as it is before changing anything.
+
+| Command | Why |
+|---|---|
+| `git clone https://github.com/Visaug36/Lintwick.git` | Get the frontend |
+| `git clone https://github.com/Visaug36/code-sandbox.git` | Get the backend |
+| `npm install` (frontend) | Install dependencies from the lockfile |
+| `npm test` | Baseline: **11 test files, 75 tests, all passing** |
+| `npm run dev` | Confirm the dev server starts (it serves on port 3030) |
+| `npm audit` / `npm outdated` (both repos) | Find vulnerable and outdated packages |
+
+Findings:
+
+1. **Cold start bug.** `src/checkers/_remote.js` waited 45 seconds for `/check` and
+   then gave up. Network errors and 5xx answers were retried once, but a *timeout*
+   was not. Render's free tier takes about a minute to wake a sleeping server, so
+   the first Python/C++/Java/Ruby check after a quiet spell always failed.
+2. **The backend already had `GET /health`**, which is a cheap way to wake it.
+3. **README:** the folders it listed (`checkers/`, `editor/`, `lib/`, `styles/`)
+   do exist, but it left out `runners/`, `useRunner`, most components and the
+   whole Run / Output feature.
+4. **Dependencies:** frontend `npm audit` showed 13 warnings (1 low, 4 moderate,
+   8 high); only `js-yaml` and `source-map-js` were in code that ships to users.
+   Backend showed 3 (`qs` moderate, `body-parser` high, `proxy-addr` critical),
+   all inside Express 4.
+5. Render's last backend deploy was **July 29, 2026**.
+
+---
+
+## Phase 1: Fix what's broken (Dec 13, 2026)
+
+Branch: `phase-1-fixes` in both repos.
+
+### 1.1 Cold start: decision
+
+Options considered (all free):
+
+| Option | Notes |
+|---|---|
+| A. GitHub Actions cron pings `/health` every 10 min, 24/7 | Uses ~744 of Render's 750 free instance hours a month, almost no spare. GitHub disables scheduled workflows after 60 days without repo activity, and cron runs can be late. |
+| B. Warm up on page load | No extra hours. A very quick first check can still wait. |
+| C. Mix: B + daytime-only cron | Covers study hours, about 500 hours a month. |
+| Move to another host | Ruled out: Hugging Face stopped allowing new free Docker Spaces (mid-2026); the other free hosts that don't sleep need a credit card. |
+
+**Naram picked B (warm up on page load)**, and asked for a small notice that it
+takes about a minute, some little animations, and a loading screen of about
+20 seconds so the wait feels shorter, but not a full one-minute screen.
+
+### 1.2 Cold start: what was built
+
+- **`src/checkers/_backend.js` (new).** Holds the backend URL (moved out of
+  `_remote.js`) and the warm-up. On page load it pings `/health` every few
+  seconds until the server answers with its real JSON (`{ ok: true }`), giving up
+  after 100 seconds. Status: `idle → checking → waking → ready` (or `offline`).
+  A reply within 1.5 s means the server was already awake, so nothing is shown.
+  Render's HTML holding page is not counted as "awake". If the browser is
+  offline, it skips the warm-up.
+- **`src/checkers/_remote.js`.** Before sending `/check`, waits for any warm-up in
+  flight, so a check never races a sleeping server. **Timeouts are now retried
+  once**, like network errors. A successful check marks the server as ready.
+  Friendlier timeout message.
+- **`src/hooks/useBackendStatus.js` (new).** React hook exposing the status and a
+  seconds counter.
+- **`src/components/WarmupScreen.jsx` (new).** The loading screen: animated
+  `{ • • • }` braces, "Starting the compiler server… this can take up to a minute
+  the first time", a progress bar, a tip that changes every 5 seconds, and a
+  **Start coding** button. It closes itself after **20 seconds** (or on the
+  button, or Escape) and hands over to the banner. Focus goes to the button for
+  keyboard users; `prefers-reduced-motion` turns the animations off. It is not
+  shown when pointing at a local dev backend.
+- **`src/components/WarmupBanner.jsx` (new).** Small corner notice: "Compiler
+  server is waking up (27s)…" with a spinner, then "ready ✓" for a few seconds,
+  or "Can't reach the compiler server… JavaScript, TypeScript, HTML, CSS, JSON,
+  SQL and YAML still work offline" with a **Retry** button.
+- **`ResultsPane.jsx`.** The loading state for Python/C++/Java/Ruby now says
+  "Starting the compiler server…" with the seconds so far while it wakes
+  (the old copy said "about 30 seconds", which was wrong).
+- **`main.css`.** Styles for the above, built on the existing colour variables so
+  light and dark mode both work. Mobile: the banner spans the screen width.
+
+### 1.3 Tests added
+
+- `tests/backend.test.js`: fast server goes straight to ready (no screen flash),
+  slow server reports waking then ready, Render holding page not counted, gives
+  up as offline, one shared warm-up for many callers, checks wait for the
+  warm-up, offline browser skips it.
+- `tests/warmup-ui.test.js`: renders the screen and banner in happy-dom; checks
+  the copy, Start coding, the 20-second cap, Escape, the seconds counter, the
+  ready message, silence when already awake, and Retry.
+- `tests/remote.test.js`: new test that a timeout is retried.
+
+Result: **13 files, 92 tests, all passing** (was 75).
+
+### 1.4 README
+
+Rewrote the architecture tree to match the real code (`runners/`, all hooks,
+all components, the new warm-up files) and replaced the cold-start note with a
+description of the new behaviour.
+
+### 1.5 Dependencies: frontend
+
+| Command | Why / result |
+|---|---|
+| `npm audit fix` | **Crashed** with npm 10 (`Cannot read properties of null (reading 'edgesOut')`, an npm bug). |
+| `npx npm@11 update` | Worked, but the lockfile it wrote **failed `npm ci` under npm 10** (missing esbuild 0.28 entries). Cloudflare installs with `npm ci`, so this would have broken the live build. Reverted. |
+| `npm install js-yaml@^4.3.3 happy-dom@^20.14.6` | Targeted upgrades with npm 10. |
+| `npm update @babel/parser @codemirror/* lightningcss-wasm source-map-js postcss nanoid browserslist …` | In-range updates of the rest. |
+| `rm -rf node_modules && npm ci && npm test && npm run build` | Proves a clean install the way Cloudflare does it still works. |
+
+Updated: `js-yaml` 4.1.1 → 4.3.3 (fixes 2 high CPU-exhaustion advisories, ships
+to users), `source-map-js` → 1.3.0, all `@codemirror/*` packages to their latest
+6.x, `@babel/parser` 7.29.x, `lightningcss-wasm` 1.33, `happy-dom` 20.14.6, plus
+transitive `postcss`, `nanoid`, `browserslist`, `ws`.
+
+Audit: **13 warnings → 5**, and none of the 5 is in code that ships to users:
+
+- `esbuild` (via Vite 5): affects the **dev server only**. The fix is Vite 8, a
+  major upgrade; left for a separate decision.
+- `vitest` / `@vitest/mocker` 4.1.5: test runner only. `vitest@4.1.12` makes
+  npm 10 crash (same `edgesOut` bug), so it stays for now.
+- `happy-dom` < 21: test environment only. `happy-dom@21` also triggers the npm 10
+  crash.
+
+Kept on purpose: React 18 (19 is a major change), Vite 5, `css-tree` 2,
+`node-sql-parser` 4.
+
+### 1.6 Dependencies and fixes: backend (`code-sandbox`)
+
+| Change | Why |
+|---|---|
+| `npm install express@^4.22.3` | Pulls patched `qs`, `body-parser`, `proxy-addr`: **3 warnings → 0**. |
+| `Dockerfile`: `node:20-bookworm-slim` → `node:22-bookworm-slim` | Node 20 reached end of life in April 2026; Node 22 is supported (LTS) until April 2027. |
+| `runners/syntax/_parsers.js`: Ruby regex accepts the `ruby: <file>:<line>: … (SyntaxError)` format | Found while smoke-testing: with Ruby 3.3+ a missing `end` came back with **zero** diagnostics. Render's image (Debian bookworm, Ruby 3.1) prints the older format, so production wasn't affected yet, but any newer Ruby would silently hide errors. |
+| `test/parsers.test.js` + `"test": "node --test"` | Tests for both Ruby formats and clean code. |
+
+Smoke test, run locally in host mode: `GET /health` → `{"ok":true,…}`;
+`POST /check` returns the right diagnostics for broken Python and Ruby, with the
+CORS header for `http://localhost:3030`.
+
+Merging the backend PR makes Render rebuild the image, which also picks up the
+current Debian packages, including the Ruby security fixes Render flagged on
+Nov 20, 2026.
+
+### 1.7 Problems hit
+
+- npm 10's `edgesOut` crash on `npm audit fix` / `npm update` / some installs (see 1.5).
+- npm 11 lockfiles are not `npm ci`-compatible with npm 10 here; stayed on npm 10.
+- This work session could not reach `lintwick.pages.dev` or the Render URL
+  (network policy), and no browser was available for screenshots, so the UI was
+  checked with component tests instead. Render's log API was unavailable at the time.

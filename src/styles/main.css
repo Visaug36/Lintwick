@@ -1163,3 +1163,179 @@ body::before {
   border: 1px solid rgba(0,0,0,0.2); border-radius: 2px;
   background: transparent; color: inherit; resize: vertical;
 }
+
+/* ── Compiler-server warm-up (Lintwick 2.0, phase 1) ───────────────────────
+   WarmupScreen: short loading screen while the free Render server wakes.
+   WarmupBanner: small corner notice that takes over after the screen.       */
+.warmup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(6px);
+  animation: warmup-fade-in 300ms var(--ease) both;
+}
+.warmup-screen.is-leaving { animation: warmup-fade-out 250ms var(--ease) both; }
+
+.warmup-card {
+  width: min(460px, 100%);
+  padding: 32px 28px 24px;
+  text-align: center;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.12);
+  animation: warmup-rise 450ms var(--ease) both;
+}
+
+.warmup-anim {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-family: var(--font-mono);
+  font-size: 34px;
+  color: var(--accent);
+}
+.warmup-brace { animation: warmup-breathe 1.6s ease-in-out infinite; }
+.warmup-brace:last-child { animation-delay: 0.8s; }
+.warmup-dots { display: inline-flex; gap: 6px; }
+.warmup-dots i {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  animation: warmup-bounce 1.2s ease-in-out infinite;
+}
+.warmup-dots i:nth-child(2) { animation-delay: 0.15s; }
+.warmup-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+.warmup-title {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.warmup-sub {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.warmup-progress {
+  height: 6px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-deep);
+}
+.warmup-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+
+.warmup-tip {
+  min-height: 3em;
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  animation: warmup-fade-in 400ms var(--ease) both;
+}
+
+.warmup-skip {
+  padding: 9px 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 150ms var(--ease), background 150ms var(--ease);
+}
+.warmup-skip:hover { background: var(--accent); transform: translateY(-1px); }
+
+.warmup-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
+  animation: warmup-slide-in 300ms var(--ease) both;
+}
+.warmup-banner.is-ready { border-color: var(--success); }
+.warmup-banner.is-offline { border-color: var(--warn); }
+
+.warmup-spinner {
+  flex: none;
+  width: 14px; height: 14px;
+  border: 2px solid var(--rule);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: warmup-spin 0.8s linear infinite;
+}
+.warmup-check, .warmup-warn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px; height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--paper);
+  border-radius: 50%;
+}
+.warmup-check { background: var(--success); }
+.warmup-warn  { background: var(--warn); }
+
+.warmup-banner-btn, .warmup-banner-close {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.warmup-banner-btn { padding: 3px 10px; font-weight: 600; }
+.warmup-banner-close { padding: 0 7px; border-color: transparent; color: var(--ink-muted); }
+.warmup-banner-btn:hover, .warmup-banner-close:hover { border-color: var(--accent); }
+
+@media (max-width: 600px) {
+  .warmup-banner { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  .warmup-card { padding: 26px 20px 20px; }
+}
+
+@keyframes warmup-fade-in   { from { opacity: 0 } to { opacity: 1 } }
+@keyframes warmup-fade-out  { from { opacity: 1 } to { opacity: 0 } }
+@keyframes warmup-rise      { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+@keyframes warmup-slide-in  { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+@keyframes warmup-spin      { to { transform: rotate(360deg) } }
+@keyframes warmup-breathe   { 0%, 100% { opacity: .45; transform: scale(.94) } 50% { opacity: 1; transform: scale(1) } }
+@keyframes warmup-bounce    { 0%, 80%, 100% { transform: translateY(0); opacity: .5 } 40% { transform: translateY(-7px); opacity: 1 } }
+
+@media (prefers-reduced-motion: reduce) {
+  .warmup-screen, .warmup-card, .warmup-banner, .warmup-tip,
+  .warmup-brace, .warmup-dots i, .warmup-spinner { animation: none !important; }
+  .warmup-progress span { transition: none; }
+}

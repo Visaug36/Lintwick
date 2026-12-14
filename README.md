@@ -38,7 +38,7 @@ VITE_SANDBOX_URL=https://syntax-checker-backend-mhpo.onrender.com
 
 Change it there, not here. The backend also keeps a CORS allowlist, so a new frontend origin has to be added to `DEFAULT_ORIGINS` in code-sandbox's `server.js` before it can reach `/check`.
 
-Note that the backend runs on Render's free tier and sleeps when idle, so the first check of a compiled language after a quiet spell can take up to ~50s and may surface a timeout before the retry succeeds.
+The backend runs on Render's free tier, which puts it to sleep after about 15 minutes without traffic and takes about a minute to wake it. To hide most of that wait, the page pings `/health` as soon as it opens (`src/checkers/_backend.js`), so the server is usually awake by the time someone checks Python, C++, Java or Ruby. While it wakes, a short loading screen (20 seconds at most, with a **Start coding** button to skip it) and then a small corner notice explain what's happening. Checks sent during the wake-up wait for it instead of timing out, and a request that does time out is retried once.
 
 ---
 
@@ -48,20 +48,47 @@ Note that the backend runs on Render's free tier and sleeps when idle, so the fi
 
 ```
 src/
-├── App.jsx                 # Main component, editor lifecycle, state
-├── editor/setup.js         # CodeMirror 6 factory (language + theme compartments)
-├── hooks/useChecker.js     # Debounced, sequence-guarded check dispatch
-├── lib/exportReport.js     # Markdown report builder + download helper
-├── styles/main.css         # All styling
-├── checkers/
-│   ├── index.js            # Registry, language detection, samples
-│   ├── _worker.js          # Web Worker host for the local checkers
-│   ├── _remote.js          # Backend client for Python/C++/Java/Ruby
-│   ├── javascript.js       # @babel/parser with retry-based multi-error loop
-│   ├── typescript.js       # Same loop with typescript+jsx plugins
-│   ├── json.js, html.js, css.js, sql.js, yaml.js
-└── components/ErrorCard.jsx
+├── main.jsx                  # React entry point
+├── App.jsx                   # Main component: editor lifecycle, state, wiring
+├── _empty-stub.js            # Stands in for Node-only modules (path, fs) in the browser bundle
+├── editor/
+│   └── setup.js              # CodeMirror 6 factory (language + theme compartments)
+├── hooks/
+│   ├── useChecker.js         # Debounced, sequence-guarded syntax checks
+│   ├── useRunner.js          # Run button / Output panel state
+│   └── useBackendStatus.js   # Live status of the compiler-server warm-up
+├── checkers/                 # "What's wrong with this code?" (syntax checking)
+│   ├── index.js              # Registry, language detection, worker bridge
+│   ├── samples.js            # Broken sample snippets per language
+│   ├── _worker.js            # Web Worker host for the in-browser checkers
+│   ├── _backend.js           # Backend URL + page-load warm-up of the compiler server
+│   ├── _remote.js            # /check client for Python, C++, Java, Ruby
+│   ├── javascript.js         # @babel/parser with retry-based multi-error loop
+│   ├── typescript.js         # Same loop with typescript + jsx plugins
+│   └── json.js, html.js, css.js, sql.js, yaml.js
+├── runners/                  # "Run this code" (Output panel), all in the browser
+│   ├── index.js              # Registry: which languages can run, and why not
+│   ├── _sandboxWorker.js     # Isolated Worker that runs JS and captures console output
+│   ├── javascript.js, typescript.js
+│   ├── python.js             # Pyodide (CPython in WebAssembly), loaded from CDN on first run
+│   ├── sql.js                # sql.js (SQLite in WebAssembly), loaded on first run
+│   └── html.js               # Sandboxed iframe preview
+├── components/
+│   ├── TopBar.jsx            # Logo, language picker, Run, theme toggle
+│   ├── EditorPane.jsx        # Editor, Clear, Upload
+│   ├── ResultsPane.jsx       # Problems / Output tabs, empty, loading and clean states
+│   ├── ErrorCard.jsx         # One numbered card per error
+│   ├── OutputPane.jsx        # Program output and stdin box
+│   ├── WarmupScreen.jsx      # Short loading screen while the compiler server wakes
+│   ├── WarmupBanner.jsx      # Corner notice: waking / ready / can't reach
+│   └── Footer.jsx
+├── lib/
+│   └── exportReport.js       # Markdown report builder + download helper
+└── styles/
+    └── main.css              # All styling
 ```
+
+Tests live in `tests/` (Vitest + happy-dom): `npm test`.
 
 Each checker exports one function:
 
