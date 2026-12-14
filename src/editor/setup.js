@@ -139,6 +139,19 @@ export function createEditor(parent, { onChange, initialCode = '' } = {}) {
       })
     },
 
+    // Apply a "Fix it for me" change set ({ line, from, to, insert }, 1-based
+    // lines, 0-based columns) as one undoable edit.
+    applyChanges(changes) {
+      const doc = view.state.doc
+      const specs = changes.map(c => ({
+        from: lineColToPos(doc, c.line, c.from),
+        to:   lineColToPos(doc, c.line, c.to ?? c.from),
+        insert: c.insert,
+      }))
+      view.dispatch({ changes: specs, userEvent: 'input.fix' })
+      view.focus()
+    },
+
     jumpTo(line, column = 0) {
       const pos = lineColToPos(view.state.doc, line, column)
       view.dispatch({

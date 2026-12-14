@@ -13,11 +13,16 @@ import WarmupScreen from './components/WarmupScreen.jsx'
 import WarmupBanner from './components/WarmupBanner.jsx'
 import { useBackendStatus } from './hooks/useBackendStatus.js'
 import { startWarmup, IS_LOCAL_BACKEND } from './checkers/_backend.js'
+import { emptyStats, loadStats, saveStats, newSession, recordCheck } from './lib/mistakeStats.js'
 
 // Persistence: remember language + theme across sessions. Keys namespaced;
 // reads guarded so blocked-storage / SSR fall through to defaults.
 const LS_LANG  = 'si:lang'
 const LS_THEME = 'si:theme'
+const LS_BEGINNER = 'si:beginner'
+// A mistake counts in "My mistakes" once it has stayed on screen this long
+// without the code changing, so half-typed lines don't count.
+const STATS_SETTLE_MS = 4000
 const safeRead  = (k, fb) => { try { return localStorage.getItem(k) ?? fb } catch { return fb } }
 const safeWrite = (k, v)  => { try { localStorage.setItem(k, v) }       catch { /* ignored */ } }
 
@@ -53,6 +58,56 @@ export default function App() {
 
   const { diagnostics, isChecking, isSlow, run, debounce, reset } = useChecker()
 
+  // Beginner mode: plain-English headline and help open on every card.
+  // On by default, since Lintwick is built for students new to coding.
+  const [beginner, setBeginner] = useState(() => safeRead(LS_BEGINNER, 'on') !== 'off')
+  const toggleBeginner = useCallback(() => {
+    setBeginner(b => {
+      safeWrite(LS_BEGINNER, b ? 'off' : 'on')
+      return !b
+    })
+  }, [])
+
+  // The classic mistake currently loaded, shown as a short lesson card.
+  const [lesson, setLesson] = useState(null)
+
+  // My mistake stats: counted per finished check, kept in localStorage.
+  const statsRef     = useRef(null)
+  if (statsRef.current === null) statsRef.current = loadStats()
+  const statsSession = useRef(newSession())
+  const [stats, setStats] = useState(statsRef.current)
+  const diagnosticsRef = useRef(diagnostics)
+  const settleTimer    = useRef(null)
+  const recordStats = useCallback((settled) => {
+    const next = recordCheck(statsRef.current, statsSession.current, {
+      language: languageRef.current, code: codeRef.current, diagnostics: diagnosticsRef.current, settled,
+    })
+    if (next !== statsRef.current) {
+      statsRef.current = next
+      saveStats(next)
+      setStats(next)
+    }
+  }, [])
+  useEffect(() => {
+    diagnosticsRef.current = diagnostics
+    recordStats(false)   // counts fixes right away
+  }, [diagnostics, recordStats])
+  // Counts mistakes left on screen: fires once a check has finished and the
+  // code has sat still for STATS_SETTLE_MS. Typing starts a new check
+  // (isChecking goes true), which cancels it, so half-typed lines never count.
+  useEffect(() => {
+    clearTimeout(settleTimer.current)
+    if (!isChecking) settleTimer.current = setTimeout(() => recordStats(true), STATS_SETTLE_MS)
+  }, [diagnostics, isChecking, recordStats])
+  useEffect(() => () => clearTimeout(settleTimer.current), [])
+  const resetStats = useCallback(() => {
+    const fresh = emptyStats()
+    statsRef.current = fresh
+    statsSession.current = newSession()
+    saveStats(fresh)
+    setStats(fresh)
+  }, [])
+
   // Compiler-server warm-up: ping it the moment the page opens so it's awake
   // by the time someone checks Python/C++/Java/Ruby. See checkers/_backend.js.
   const backend = useBackendStatus()
@@ -83,6 +138,7 @@ export default function App() {
   const handleCodeChange = useCallback((code) => {
     codeRef.current = code
     setIsEmpty(!code.trim())
+    clearTimeout(settleTimer.current)   // still typing: nothing counts yet
     debounce(code, languageRef.current)
   }, [debounce])
 
@@ -147,6 +203,7 @@ export default function App() {
     languageRef.current = lang
     safeWrite(LS_LANG, lang)
     clearRun()
+    setLesson(null)
     editorRef.current?.setLanguage(lang)
     run(codeRef.current, lang)
   }, [run, clearRun])
@@ -159,6 +216,7 @@ export default function App() {
   }, [execute, stdin])
 
   const handleClear = () => {
+    setLesson(null)
     editorRef.current?.setCode('')
     editorRef.current?.clearDiagnostics()
     reset()
@@ -178,6 +236,7 @@ export default function App() {
       setLanguage(lang)
       languageRef.current = lang
       safeWrite(LS_LANG, lang)
+      setLesson(null)
       codeRef.current = text
       setIsEmpty(!text.trim())
       run(text, lang)
@@ -186,13 +245,34 @@ export default function App() {
     e.target.value = ''
   }
 
-  const handleSample = () => {
-    const sample = SAMPLES[languageRef.current] ?? ''
-    editorRef.current?.setCode(sample)
-    codeRef.current = sample
-    setIsEmpty(!sample.trim())
-    run(sample, languageRef.current)
+  // Loads code that isn't the student's own (a sample or a classic): its
+  // mistakes are left out of "My mistakes".
+  const loadExample = (code) => {
+    statsSession.current.ignoreNext = true
+    editorRef.current?.setCode(code)
+    codeRef.current = code
+    setIsEmpty(!code.trim())
+    setActiveTab('problems')
+    run(code, languageRef.current)
   }
+
+  const handleSample = () => {
+    setLesson(null)
+    loadExample(SAMPLES[languageRef.current] ?? '')
+  }
+
+  const handleClassic = (classic) => {
+    setLesson({ title: classic.title, lesson: classic.lesson })
+    loadExample(classic.code)
+  }
+
+  // "Fix it for me": one undoable edit in the editor, then check right away.
+  const handleApplyFix = useCallback((fix) => {
+    if (!fix) return
+    recordStats(true)   // the mistake being fixed counts, and its fix will too
+    editorRef.current?.applyChanges(fix.changes)
+    run(codeRef.current, languageRef.current)
+  }, [run, recordStats])
 
   const handleJumpTo = useCallback(
     (line, col) => editorRef.current?.jumpTo(line, col),
@@ -217,6 +297,8 @@ export default function App() {
         errorCount={errorCount}
         isDark={isDark}
         onToggleTheme={toggleTheme}
+        beginner={beginner}
+        onToggleBeginner={toggleBeginner}
         onRun={handleRun}
         onStop={cancel}
         isRunning={isRunning}
@@ -225,6 +307,8 @@ export default function App() {
       <main className="workspace">
         <EditorPane
           editorRef={editorDomRef}
+          language={language}
+          onClassic={handleClassic}
           onClear={handleClear}
           onUpload={handleUpload}
         />
@@ -242,6 +326,12 @@ export default function App() {
           backendElapsed={backend.elapsed}
           onJumpTo={handleJumpTo}
           onSample={handleSample}
+          onApplyFix={handleApplyFix}
+          beginner={beginner}
+          lesson={lesson}
+          onDismissLesson={() => setLesson(null)}
+          stats={stats}
+          onResetStats={resetStats}
           onRetry={handleRetry}
           codeRef={codeRef}
           activeTab={activeTab}
