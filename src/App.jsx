@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { oneDark } from '@codemirror/theme-one-dark'
+import { dayTheme, nightTheme } from './editor/themes.js'
 import { createEditor } from './editor/setup.js'
 import { SAMPLES, detectLanguage, REMOTE_LANGUAGES } from './checkers/index.js'
 import { useChecker } from './hooks/useChecker.js'
@@ -38,7 +38,13 @@ export default function App() {
   // ── State ────────────────────────────────────────────────────────────────
   const [language, setLanguage] = useState(() => safeRead(LS_LANG, 'javascript'))
   const [isEmpty,  setIsEmpty]  = useState(true)
-  const [isDark,   setIsDark]   = useState(() => safeRead(LS_THEME, 'light') === 'dark')
+  // Day ("Study Cards") or night ("Night Shift"). A saved choice wins;
+  // otherwise follow the device's own light/dark setting.
+  const [isDark,   setIsDark]   = useState(() => {
+    const saved = safeRead(LS_THEME, null)
+    if (saved) return saved === 'dark'
+    try { return window.matchMedia('(prefers-color-scheme: dark)').matches } catch { return false }
+  })
 
   const editorDomRef = useRef(null)
   const editorRef    = useRef(null)
@@ -108,10 +114,20 @@ export default function App() {
 
   // ── Theme toggle ────────────────────────────────────────────────────────
   useEffect(() => {
-    editorRef.current?.setTheme(isDark ? oneDark : [])
+    editorRef.current?.setTheme(isDark ? nightTheme : dayTheme)
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light')
-    safeWrite(LS_THEME, isDark ? 'dark' : 'light')
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', isDark ? '#0D1117' : '#FBF8F3')
   }, [isDark])
+
+  // Saved only when the user flips it, so an untouched app keeps following
+  // the device's light/dark setting.
+  const toggleTheme = useCallback(() => {
+    setIsDark(d => {
+      safeWrite(LS_THEME, d ? 'light' : 'dark')
+      return !d
+    })
+  }, [])
 
   // ── Keyboard shortcut: Cmd/Ctrl+Enter forces a check now ────────────────
   useEffect(() => {
@@ -200,7 +216,7 @@ export default function App() {
         onLanguageChange={handleLanguageChange}
         errorCount={errorCount}
         isDark={isDark}
-        onToggleTheme={() => setIsDark(d => !d)}
+        onToggleTheme={toggleTheme}
         onRun={handleRun}
         onStop={cancel}
         isRunning={isRunning}

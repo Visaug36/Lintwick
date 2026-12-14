@@ -10,17 +10,12 @@ export default function TopBar({
   return (
     <header className="topbar">
       <div className="topbar-brand">
-        <h1 className="wordmark">
-          <span className="wordmark-primary">Lintwick</span>
-          <span className="wordmark-secondary"></span>
-        </h1>
-        <p className="topbar-tagline">
-          A checker for the careful coder &nbsp;·&nbsp; <em>est.</em> 2026
-        </p>
+        <span className="brand-mark" aria-hidden="true">{'{ }'}</span>
+        <h1 className="wordmark">Lintwick</h1>
+        <p className="topbar-tagline">find every mistake, learn every fix</p>
       </div>
 
-      <div className="topbar-center">
-        <span className="topbar-eyebrow">Inspecting</span>
+      <div className="topbar-right">
         <div className="lang-select-wrap">
           <select
             className="lang-select"
@@ -33,17 +28,25 @@ export default function TopBar({
             ))}
           </select>
         </div>
-      </div>
 
-      <div className="topbar-right">
+        {errorCount > 0 && (
+          <span
+            className="error-badge"
+            aria-label={`${errorCount} problem${errorCount > 1 ? 's' : ''}`}
+          >
+            <span className="error-badge-num">{errorCount}</span>
+            <span className="error-badge-label">problem{errorCount > 1 ? 's' : ''}</span>
+          </span>
+        )}
+
         {isRunnable(language) ? (
           isRunning ? (
             <button className="run-button run-button-stop" onClick={onStop}>
-              Stop
+              <span aria-hidden="true">■</span> Stop
             </button>
           ) : (
             <button className="run-button" onClick={onRun}>
-              {RUNNABLE[language].label}
+              <span aria-hidden="true">▶</span> {RUNNABLE[language].label}
             </button>
           )
         ) : (
@@ -52,25 +55,17 @@ export default function TopBar({
             disabled
             title={RUNNABLE[language]?.reason ?? 'Not runnable'}
           >
-            Run
+            <span aria-hidden="true">▶</span> Run
           </button>
         )}
-        {errorCount > 0 && (
-          <span
-            className="error-badge"
-            aria-label={`${errorCount} error${errorCount > 1 ? 's' : ''}`}
-          >
-            <span className="error-badge-num">{errorCount}</span>
-            <span className="error-badge-label">issue{errorCount > 1 ? 's' : ''}</span>
-          </span>
-        )}
+
         <button
           className="theme-toggle"
           onClick={onToggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={isDark ? 'Switch to day mode' : 'Switch to night mode'}
+          title={isDark ? 'Day mode' : 'Night mode'}
         >
-          <span aria-hidden="true">{isDark ? '☀' : '◑'}</span>
+          <span aria-hidden="true">{isDark ? '☀' : '☾'}</span>
         </button>
       </div>
     </header>

@@ -2,7 +2,7 @@ export default function Footer() {
   return (
     <footer className="footer">
       <span className="footer-mark">
-        Crafted by <strong>Naram Alawar</strong>
+        Made by <strong>Naram Alawar</strong>
       </span>
       <a
         className="footer-link"
