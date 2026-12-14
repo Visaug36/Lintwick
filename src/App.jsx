@@ -131,7 +131,9 @@ export default function App() {
 
   // ── Sync diagnostics into the editor's lint gutter ──────────────────────
   useEffect(() => {
-    editorRef.current?.pushDiagnostics(diagnostics)
+    // "Couldn't reach / couldn't load" notices aren't about the code, so they
+    // don't get a red underline on line 1.
+    editorRef.current?.pushDiagnostics(diagnostics.filter(d => d.type !== 'Network'))
   }, [diagnostics])
 
   // ── Editor onChange (fires on every keystroke) ──────────────────────────
