@@ -61,6 +61,7 @@ src/
 ├── checkers/                 # "What's wrong with this code?" (syntax checking)
 │   ├── index.js              # Registry, language detection, worker bridge
 │   ├── samples.js            # Broken sample snippets per language
+│   ├── classics.js           # "Classic mistakes": 30 short lessons, each with its broken code
 │   ├── _worker.js            # Web Worker host for the in-browser checkers
 │   ├── _backend.js           # Backend URL + page-load warm-up of the compiler server
 │   ├── _remote.js            # /check client for Python, C++, Java, Ruby
@@ -75,16 +76,20 @@ src/
 │   ├── sql.js                # sql.js (SQLite in WebAssembly), loaded on first run
 │   └── html.js               # Sandboxed iframe preview
 ├── components/
-│   ├── TopBar.jsx            # Logo, language picker, Run, theme toggle
-│   ├── EditorPane.jsx        # Editor, Clear, Upload
-│   ├── ResultsPane.jsx       # Problems / Output tabs, empty, loading and clean states
-│   ├── ErrorCard.jsx         # One numbered card per error
+│   ├── TopBar.jsx            # Logo, Beginner mode switch, language picker, Run, theme toggle
+│   ├── EditorPane.jsx        # Editor, Clear, Upload, Classic mistakes picker
+│   ├── ResultsPane.jsx       # Problems / Output / My mistakes tabs, lesson card, empty and clean states
+│   ├── ErrorCard.jsx         # One card per error: plain-English help, Fix it for me
+│   ├── StatsPane.jsx         # "My mistakes": what you get wrong most, and how many you fixed
 │   ├── OutputPane.jsx        # Program output and stdin box
 │   ├── WarmupScreen.jsx      # Short loading screen while the compiler server wakes
 │   ├── WarmupBanner.jsx      # Corner notice: waking / ready / can't reach
 │   └── Footer.jsx
 ├── lib/
 │   ├── errorKind.js          # Sorts each error into a kind (brackets, indentation, …) for its card colour
+│   ├── explain.js            # Compiler message → what it means, why it happens, how to fix it, before/after
+│   ├── autofix.js            # Safe one-click fixes for the most common mistakes
+│   ├── mistakeStats.js       # Counting rules for "My mistakes" (kept in localStorage only)
 │   └── exportReport.js       # Markdown report builder + download helper
 └── styles/
     └── main.css              # All styling; day and night are two sets of CSS variables
@@ -144,6 +149,10 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 ## Features
 
 - Live checking on every keystroke (debounced)
+- **Beginner mode** (on by default): each error card leads with a plain-English sentence, then what it means, why it happens, how to fix it, and a before/after example. The original compiler message stays underneath. With it off, an "Explain this" button opens the same help
+- **Fix it for me**: one click fixes the safest common mistakes (missing colon, semicolon, closing bracket or quote, Ruby `end`, JSON trailing comma, Python 2 `print`). It's one undo step, and the code is re-checked straight away
+- **Classic mistakes**: 30 short lessons across all 11 languages. Pick one and the broken code loads with a note on what to look for
+- **My mistakes**: counts the kinds of mistake you make most and how many you've fixed. A mistake counts once it has stayed on screen for a few seconds, so half-typed lines don't. Samples and classics don't count. Stored only in this browser
 - `⌘↵` / `Ctrl↵` force-check
 - Day and night looks: **Study Cards** (warm paper, a pastel card per kind of mistake) by day, **Night Shift** (dark code-editor panels, green accent) by night. Follows the device's light/dark setting until you flip it
 - Shared links from older versions still resolve: a `#s=` hash carrying base64 language + code is decoded on load. Nothing in the UI produces one any more — the Share button was retired — so this is inbound compatibility only

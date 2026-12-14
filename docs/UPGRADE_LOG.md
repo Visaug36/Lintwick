@@ -246,3 +246,67 @@ code-sandbox in host mode. Saved in `docs/screenshots/`:
 
 `npm test`: 14 files, 99 tests pass. `npm run build` passes. A clean `npm ci`
 with npm 10 works.
+
+## Phase 3: Beginner features (Dec 14, 2026)
+
+Naram picked all five ideas. Everything runs in the browser, so it works
+offline for the in-browser languages and costs nothing to host.
+
+### 3.1 What was built
+
+- **Plain-English explanations** (`src/lib/explain.js`). 61 entries matched to
+  the real messages each checker gives (Python, C++, Java, Ruby, JS/TS, JSON,
+  HTML, CSS, SQL, YAML), plus fallbacks by kind for anything unmatched. Each
+  gives a one-line headline, what it means, why it happens, how to fix it and
+  a before/after. Every message the tests feed in was collected from the real
+  checkers, including the live compilers on the backend.
+- **Beginner mode** switch in the top bar, on by default and remembered. On:
+  the card headline is the plain sentence, help is open, the compiler's own
+  words sit underneath ("The checker says:"). Off: the old card plus an
+  "Explain this" button.
+- **Fix it for me** (`src/lib/autofix.js`). Only fixes that can't make things
+  worse: Python missing colon (block keywords only), Python unclosed bracket on
+  a one-line statement, Python 2 `print`, unterminated string (Python/JS/TS),
+  JS missing semicolon, C++ and Java missing `;`, Ruby missing `end`, JSON
+  trailing comma. Applied as one undoable edit, then re-checked. Each fix was
+  run back through the real compilers to confirm the error goes away.
+- **Classic mistakes** (`src/checkers/classics.js`): 30 lessons over 11
+  languages, in a picker under the editor. Loading one shows a short lesson
+  card above the errors. Every classic was checked to make sure its checker
+  really catches it and the explanation matches.
+- **My mistakes** tab (`src/lib/mistakeStats.js`, `StatsPane.jsx`): mistakes
+  spotted and fixed, bars by kind, your three most common, by language, and a
+  Reset button. Kept in `localStorage` only.
+
+### 3.2 Counting rules for My mistakes
+
+The first version counted a mistake once it survived two checks. That never
+fired while typing: a check only runs when the code changes, and the remote
+cache hands back the same result object, so React didn't see a change. Now:
+
+- A mistake counts once a check has finished and the code has been still for
+  4 seconds (any keystroke cancels it), or when "Fix it for me" is used on it.
+- A counted mistake that disappears while code is still there counts as fixed.
+- Mistakes are matched by message, not line, so editing the broken line
+  without fixing it, or adding lines above it, isn't a fake fix.
+- Samples, classics and "server waking up" notices never count.
+
+Confirmed in the app: typing a broken Python function, then using Fix it for
+me, shows 4 spotted and 2 fixed.
+
+### 3.3 Phone layout
+
+On a 390px screen the Beginner switch now shares a row with the language
+picker, and the three result tabs fit on one line with "Copy report" below.
+
+### 3.4 Screenshots
+
+Same setup as phase 2. Added to `docs/screenshots/`: `beginner-mode-day.png`
+(a classic loaded, help open, Fix button), `explain-night.png` (Beginner mode
+off, Explain this opened), `my-mistakes-day.png`, `beginner-phone-day.png`.
+
+### 3.5 Results
+
+`npm test`: 18 files, 213 tests pass. `npm run build` passes (the existing
+"chunk larger than 500 kB" notice is unchanged). A clean `npm ci` with npm 10
+works. No new dependencies, no new services, no dashboard changes.
