@@ -310,3 +310,59 @@ off, Explain this opened), `my-mistakes-day.png`, `beginner-phone-day.png`.
 `npm test`: 18 files, 213 tests pass. `npm run build` passes (the existing
 "chunk larger than 500 kB" notice is unchanged). A clean `npm ci` with npm 10
 works. No new dependencies, no new services, no dashboard changes.
+
+## Phase 4: Polish and README (Dec 14, 2026)
+
+### 4.1 Checks
+
+- **Accessibility:** ran axe-core on day and night, desktop and phone, with
+  the Problems, Output and My mistakes tabs open. It found 5 kinds of issue;
+  all are fixed and the same run now reports none.
+  - The error card was a button with buttons inside it. The card is now a
+    plain card (still clickable with a mouse), and its "Line N, col M" is a
+    real button that jumps to the line, so keyboards and screen readers get
+    one clear control.
+  - The editor had no name for screen readers; it is now "Code editor".
+  - Three buttons and links had a spoken name that didn't match their visible
+    text (Copy report, Copy, @Visaug36). Fixed.
+- **Console:** no errors or warnings in any of those views.
+- **Offline:** found a real bug. If the connection dropped before a
+  language's checker had loaded, the app showed "No syntax errors found" for
+  broken code. Now it shows "Couldn't load the JavaScript checker. Check your
+  connection, then press Retry." and Retry works once back online. The page
+  also retries the download instead of remembering the failure. These notices
+  don't underline line 1 and never count in My mistakes.
+
+### 4.2 Other polish
+
+- Language names in messages: "Your JavaScript looks good" (was
+  "Javascript"), likewise TypeScript, JSON, HTML, CSS, SQL, YAML.
+- Bracket examples in the help now use the bracket the student actually
+  typed: an unclosed `[` shows `nums = [1, 2, 3` → `nums = [1, 2, 3]`.
+- The JavaScript sample's first line said "Three distinct errors" while five
+  cards appeared (one missing `{` causes errors on several lines). It now says
+  so.
+- "Fix it for me" no longer breaks mid-phrase on a phone.
+- Link previews: `og:` and Twitter tags plus a 1200×630 `public/og-image.png`,
+  so a shared link shows a card on WhatsApp, Discord or LinkedIn.
+- `package.json` is now `lintwick` version `2.0.0`.
+
+### 4.3 README and manual steps
+
+- README rewritten: what it does for students, before/after table, where each
+  language is checked and whether it works offline, running and deploying,
+  how the beginner help works, tests.
+- `docs/MANUAL_STEPS.md`: merge order, the base-branch catch when merging
+  stacked pull requests, which dashboards need nothing, one optional free
+  Render setting (Health Check Path `/health`), and a quick check.
+
+### 4.4 Screenshots
+
+`after-day.png`, `after-night.png`, `after-phone-day.png`,
+`after-phone-night.png` retaken with the final design, plus
+`offline-night.png` (the new connection notice).
+
+### 4.5 Results
+
+`npm test`: 19 files, 218 tests pass. `npm run build` passes. A clean `npm ci`
+with npm 10 works. No new dependencies, no new services, no dashboard changes.
