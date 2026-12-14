@@ -62,29 +62,33 @@ export default function ErrorCard({
   const headline = beginner && help ? help.simple : diagnostic.message
 
   return (
+    // The whole card is clickable with a mouse; for keyboards and screen
+    // readers the "Line N" button inside does the same jump, so the card
+    // itself isn't a button wrapped around other buttons.
     <article
       className={`error-card kind-${kind}${isNetwork ? ' error-card--network' : ''}`}
       onClick={handleJump}
-      onKeyDown={e => {
-        if (e.target !== e.currentTarget) return // keys on inner buttons are theirs
-        if (!isNetwork && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleJump() }
-      }}
-      role={isNetwork ? 'alert' : 'button'}
-      tabIndex={isNetwork ? -1 : 0}
-      aria-label={isNetwork
-        ? `Network error: ${diagnostic.message}`
-        : `Error ${num} on line ${diagnostic.line}, column ${col + 1}: ${headline}. Press Enter to jump to this line.`}
+      role={isNetwork ? 'alert' : undefined}
+      aria-label={isNetwork ? `Network error: ${diagnostic.message}` : `Error ${num}: ${headline}`}
     >
       <span className="error-num" aria-hidden="true">{num}</span>
       <div className="error-body">
         <div className="error-meta">
           <span className="error-kind">{kindLabel}</span>
-          {!isNetwork && <span className="error-loc">Line {diagnostic.line}, col {col + 1}</span>}
+          {!isNetwork && (
+            <button
+              className="error-loc"
+              onClick={e => { e.stopPropagation(); handleJump() }}
+              title="Go to this line in the editor"
+            >
+              Line {diagnostic.line}, col {col + 1}
+            </button>
+          )}
           {isNetwork && onRetry ? (
             <button
               className="error-retry-btn"
               onClick={handleRetry}
-              aria-label="Retry the syntax check"
+              title="Retry the syntax check"
             >
               ↻ Retry
             </button>
@@ -92,10 +96,9 @@ export default function ErrorCard({
             <button
               className="error-copy-btn"
               onClick={handleCopy}
-              aria-label="Copy error message"
               title="Copy error message"
             >
-              {copied ? '✓ copied' : 'Copy'}
+              {copied ? '✓ Copied' : 'Copy'}
             </button>
           )}
         </div>
@@ -130,7 +133,7 @@ export default function ErrorCard({
                 onClick={handleFix}
                 title={fix.label}
               >
-                Fix it for me
+                <span className="error-fix-text">Fix it for me</span>
                 <span className="error-fix-label">{fix.label}</span>
               </button>
             )}

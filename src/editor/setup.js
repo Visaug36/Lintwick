@@ -86,6 +86,8 @@ export function createEditor(parent, { onChange, initialCode = '' } = {}) {
       // is called by App right after mount.
       langCompartment.of([]),
       themeCompartment.of([]),
+      // Screen readers announce this name when the editor gets focus.
+      EditorView.contentAttributes.of({ 'aria-label': 'Code editor' }),
       EditorView.updateListener.of(update => {
         if (update.docChanged && onChange) {
           onChange(update.state.doc.toString())

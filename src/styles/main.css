@@ -622,10 +622,17 @@ kbd {
 }
 
 .error-loc {
+  min-height: 24px;
+  padding: 0 4px;
+  margin-left: -4px;
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--ink-soft);
+  border-radius: var(--radius-sm);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
+.error-loc:hover { color: var(--ink); text-decoration-style: solid; }
 
 .error-message {
   font-size: 15.5px;
@@ -734,6 +741,9 @@ kbd {
   opacity: 0.85;
 }
 .error-fix-label::before { content: '· '; }
+/* Narrow cards: the button text and its label wrap as whole phrases, left aligned. */
+.error-fix-btn { flex-wrap: wrap; text-align: left; row-gap: 0; }
+.error-fix-text { white-space: nowrap; }
 
 .error-help {
   display: flex;
