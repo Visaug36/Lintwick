@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ErrorCard from './ErrorCard.jsx'
 import OutputPane from './OutputPane.jsx'
+import StatsPane from './StatsPane.jsx'
 import { buildMarkdownReport, downloadText } from '../lib/exportReport.js'
 
 export default function ResultsPane({
@@ -8,7 +9,9 @@ export default function ResultsPane({
   diagnostics,
   isEmpty, isClean, showLoading, isRemote,
   backendStatus, backendElapsed,
-  onJumpTo, onSample, onRetry,
+  onJumpTo, onSample, onRetry, onApplyFix,
+  beginner, lesson, onDismissLesson,
+  stats, onResetStats,
   codeRef,
   activeTab, onTabChange,
   runResult, isRunning, runProgress, runReason,
@@ -51,6 +54,14 @@ export default function ResultsPane({
           >
             Output
           </button>
+          <button
+            role="tab"
+            aria-selected={activeTab === 'stats'}
+            className={`pane-tab ${activeTab === 'stats' ? 'is-active' : ''}`}
+            onClick={() => onTabChange('stats')}
+          >
+            My mistakes
+          </button>
         </div>
         <span className="pane-label-rule" aria-hidden="true" />
         {activeTab === 'problems' && errorCount > 0 && (
@@ -66,7 +77,18 @@ export default function ResultsPane({
       </div>
 
       <div className="results-scroll" role="region" aria-live="polite" aria-atomic="false">
-        {activeTab === 'output' ? (
+        {activeTab === 'problems' && lesson && (
+          <div className="lesson-card" role="note">
+            <div className="lesson-text">
+              <span className="lesson-label">Classic mistake · {lesson.title}</span>
+              <p>{lesson.lesson}</p>
+            </div>
+            <button className="warmup-banner-close" onClick={onDismissLesson} aria-label="Hide this lesson">×</button>
+          </div>
+        )}
+        {activeTab === 'stats' ? (
+          <StatsPane stats={stats} onReset={onResetStats} />
+        ) : activeTab === 'output' ? (
           <OutputPane
             result={runResult}
             isRunning={isRunning}
@@ -92,8 +114,11 @@ export default function ResultsPane({
           <ErrorList
             diagnostics={diagnostics}
             codeRef={codeRef}
+            language={language}
+            beginner={beginner}
             onJumpTo={onJumpTo}
             onRetry={onRetry}
+            onApplyFix={onApplyFix}
           />
         )}
       </div>
@@ -163,7 +188,7 @@ function CleanState({ langLabel }) {
   )
 }
 
-function ErrorList({ diagnostics, codeRef, onJumpTo, onRetry }) {
+function ErrorList({ diagnostics, codeRef, language, beginner, onJumpTo, onRetry, onApplyFix }) {
   return (
     <div className="error-list">
       {diagnostics.map((d, i) => (
@@ -172,8 +197,11 @@ function ErrorList({ diagnostics, codeRef, onJumpTo, onRetry }) {
           index={i}
           diagnostic={d}
           code={codeRef.current}
+          language={language}
+          beginner={beginner}
           onJumpTo={onJumpTo}
           onRetry={onRetry}
+          onApplyFix={onApplyFix}
         />
       ))}
     </div>

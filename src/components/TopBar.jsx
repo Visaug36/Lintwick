@@ -5,6 +5,7 @@ export default function TopBar({
   language, onLanguageChange,
   errorCount,
   isDark, onToggleTheme,
+  beginner, onToggleBeginner,
   onRun, isRunning, onStop,
 }) {
   return (
@@ -16,6 +17,17 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
+        <button
+          className="beginner-toggle"
+          role="switch"
+          aria-checked={beginner}
+          onClick={onToggleBeginner}
+          title="Explain every mistake in plain English"
+        >
+          <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
+          Beginner mode
+        </button>
+
         <div className="lang-select-wrap">
           <select
             className="lang-select"

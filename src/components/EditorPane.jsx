@@ -1,8 +1,13 @@
+import { classicsFor } from '../checkers/classics.js'
+
 export default function EditorPane({
   editorRef,
+  language,
   onClear,
   onUpload,
+  onClassic,
 }) {
+  const classics = classicsFor(language)
   return (
     <div className="pane pane-input">
       <div className="pane-label">
@@ -28,6 +33,20 @@ export default function EditorPane({
             hidden
           />
         </label>
+
+        {classics.length > 0 && (
+          <div className="classic-select-wrap">
+            <select
+              className="classic-select"
+              value=""
+              onChange={e => { const c = classics.find(x => x.id === e.target.value); if (c) onClassic(c) }}
+              aria-label="Load a classic first-year mistake"
+            >
+              <option value="">Classic mistakes…</option>
+              {classics.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          </div>
+        )}
 
         <span className="action-spacer" aria-hidden="true" />
 
