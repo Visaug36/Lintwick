@@ -52,7 +52,8 @@ src/
 ├── App.jsx                   # Main component: editor lifecycle, state, wiring
 ├── _empty-stub.js            # Stands in for Node-only modules (path, fs) in the browser bundle
 ├── editor/
-│   └── setup.js              # CodeMirror 6 factory (language + theme compartments)
+│   ├── setup.js              # CodeMirror 6 factory (language + theme compartments)
+│   └── themes.js             # Day (Study Cards) and night (Night Shift) syntax colours
 ├── hooks/
 │   ├── useChecker.js         # Debounced, sequence-guarded syntax checks
 │   ├── useRunner.js          # Run button / Output panel state
@@ -83,9 +84,10 @@ src/
 │   ├── WarmupBanner.jsx      # Corner notice: waking / ready / can't reach
 │   └── Footer.jsx
 ├── lib/
+│   ├── errorKind.js          # Sorts each error into a kind (brackets, indentation, …) for its card colour
 │   └── exportReport.js       # Markdown report builder + download helper
 └── styles/
-    └── main.css              # All styling
+    └── main.css              # All styling; day and night are two sets of CSS variables
 ```
 
 Tests live in `tests/` (Vitest + happy-dom): `npm test`.
@@ -143,10 +145,11 @@ CodeMirror 6 with `Compartment` reconfiguration so language and theme swap witho
 
 - Live checking on every keystroke (debounced)
 - `⌘↵` / `Ctrl↵` force-check
-- Dark / light theme (swaps CodeMirror's `oneDark` under the hood)
+- Day and night looks: **Study Cards** (warm paper, a pastel card per kind of mistake) by day, **Night Shift** (dark code-editor panels, green accent) by night. Follows the device's light/dark setting until you flip it
 - Shared links from older versions still resolve: a `#s=` hash carrying base64 language + code is decoded on load. Nothing in the UI produces one any more — the Share button was retired — so this is inbound compatibility only
 - Auto-detect language on paste or file upload (extension + content heuristics)
-- Editorial design: Fraunces / IBM Plex Sans / IBM Plex Mono, warm cream paper in light mode, SVG grain overlay, hairline rules, staggered load-in animations
+- Every error card is colour-coded by kind (brackets, indentation, missing symbol, quotes, other syntax) so beginners can tell problems apart at a glance
+- Fonts: Lexend for reading, JetBrains Mono for code (ligatures off, so `=>` looks exactly as typed)
 
 ---
 
